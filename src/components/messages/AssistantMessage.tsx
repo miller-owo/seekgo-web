@@ -52,12 +52,10 @@ export const AssistantMessage = memo(function AssistantMessage({
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
   const refused = message.stopReason === 'refusal'
-  const answer = refused ? null : view.answer
-  const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
-    .filter(Boolean)
-    .join('\n\n')
+  const template = notice?.presentation === 'response' ? notice.text : null
+  const responseText = [refused ? null : view.text, template].filter(Boolean).join('\n\n')
   const copyText = responseText || notice?.text
-  const waiting = streaming && view.steps.length === 0 && !view.answer && !message.thinking
+  const waiting = streaming && view.items.length === 0 && !message.thinking
   const summaryEntry = `${message.id}-summary`
   const generatedImages = view.images.flatMap((part) =>
     part.images.map((image) => ({ image, prompt: part.prompt }))
@@ -75,23 +73,8 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <div className={clsx(styles.message, enter && styles.enter)}>
       {refused ? null : (
-        <ReplyArea
-          message={message}
-          view={view}
-          streaming={streaming}
-          hasResponse={!!responseText}
-        />
+        <ReplyArea message={message} view={view} streaming={streaming} hasTemplate={!!template} />
       )}
-      {answer ? (
-        <Markdown
-          className="ds-assistant-message-main-content"
-          content={answer.markdown}
-          loading={streaming}
-          cacheKey={message.id}
-          disableLink={false}
-          sources={view.sources}
-        />
-      ) : null}
       {!refused && generatedImages.length > 0 ? (
         <div className={styles.gallery}>
           <div className={styles.galleryGrid}>

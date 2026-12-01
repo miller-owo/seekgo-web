@@ -75,24 +75,19 @@ export type CustomToolStep = { type: 'tool'; calls: CustomToolCall[] }
 
 export type ThinkingStep = { type: 'thinking'; key: string; blocks: ThinkingPart[] }
 
-/** 工具调用前输出的说明文字 */
-export type PreambleStep = { type: 'text'; key: string; markdown: string }
+/** 依照输出顺序展示的正文，可以出现在思考与工具步骤之间。 */
+type ReplyTextSection = { type: 'text'; key: string; markdown: string; text: string }
 
-export type Step =
-  | SearchStep
-  | OpenStep
-  | FindStep
-  | ReadLinkStep
-  | CustomToolStep
-  | ThinkingStep
-  | PreambleStep
+export type Step = SearchStep | OpenStep | FindStep | ReadLinkStep | CustomToolStep | ThinkingStep
+
+type ReplyItem = Step | ReplyTextSection
 
 export type ReplyView = {
-  steps: Step[]
+  items: ReplyItem[]
   /** 内置生图工具产生的图片，按生成顺序展示在回答下方 */
   images: GeneratedImagePart[]
-  /** 最后一个思考或工具块之后的正文；markdown 里在引用处插入了 [citation:N] */
-  answer: { markdown: string; text: string } | null
+  /** 所有正文，用于复制和朗读。 */
+  text: string
   /** 正文引用可指向的全部来源，按编号排列 */
   sources: Source[]
   /** 搜索到的网页（去重），用于底部汇总与搜索结果列表 */
@@ -214,7 +209,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   const registry = new SourceRegistry()
   const searchResults: Source[] = []
   const images: GeneratedImagePart[] = []
-  const steps: Step[] = []
+  const items: ReplyItem[] = []
   const mergedSearch = new Map<ServerToolKind, SearchStep>()
   let mergedThinking: ThinkingStep | null = null
   let pendingText: { index: number; text: string; citations?: TextCitation[] }[] = []
@@ -243,13 +238,13 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     }
   }
 
-  const flushPreamble = () => {
+  const flushText = () => {
     if (pendingText.length === 0) {
       return
     }
-    const { markdown } = joinTextBlocks(pendingText, registry)
+    const { markdown, text } = joinTextBlocks(pendingText, registry)
     if (markdown.trim()) {
-      steps.push({ type: 'text', key: `text-${pendingText[0].index}`, markdown })
+      items.push({ type: 'text', key: `text-${pendingText[0].index}`, markdown, text })
     }
     pendingText = []
   }
@@ -276,9 +271,9 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       if (mergedThinking) {
         mergedThinking.blocks.push(block)
       } else if (block.thinking) {
-        flushPreamble()
+        flushText()
         mergedThinking = { type: 'thinking', key: `thinking-${index}`, blocks: [block] }
-        steps.push(mergedThinking)
+        items.push(mergedThinking)
       }
       return
     }
@@ -286,7 +281,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       if (block.type === 'tool_result') {
         return
       }
-      flushPreamble()
+      flushText()
       const result = toolResults.get(block.id)
       const status: ToolStatus = result
         ? result.isError
@@ -301,11 +296,11 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
         status,
         error: result?.isError ? result.content : null,
       }
-      const last = steps.at(-1)
+      const last = items.at(-1)
       if (last?.type === 'tool') {
         last.calls.push(call)
       } else {
-        steps.push({ type: 'tool', calls: [call] })
+        items.push({ type: 'tool', calls: [call] })
       }
       return
     }
@@ -325,10 +320,10 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     ) {
       return
     }
-    flushPreamble()
+    flushText()
     const { kind, input } = block
     const status = getStatus(result, streaming)
-    const last = steps.at(-1)
+    const last = items.at(-1)
 
     if (input.action === 'search') {
       const { queries } = input
@@ -359,7 +354,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
           results: found,
           status,
         }
-        steps.push(step)
+        items.push(step)
         if (!isDeepSearchKind(kind)) {
           mergedSearch.set(kind, step)
         }
@@ -383,38 +378,38 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       if (last?.type === 'read_link') {
         last.links.push(page)
       } else {
-        steps.push({ type: 'read_link', links: [page] })
+        items.push({ type: 'read_link', links: [page] })
       }
     } else if (input.action === 'open_page') {
       if (last?.type === 'open') {
         last.pages.push(page)
       } else {
-        steps.push({ type: 'open', pages: [page] })
+        items.push({ type: 'open', pages: [page] })
       }
     } else {
       const item = { id: block.id, pattern: input.pattern, status }
       if (last?.type === 'find') {
         last.patterns.push(item)
       } else {
-        steps.push({ type: 'find', patterns: [item] })
+        items.push({ type: 'find', patterns: [item] })
       }
     }
   })
 
-  const answer = pendingText.length > 0 ? joinTextBlocks(pendingText, registry) : null
+  flushText()
   return {
-    steps,
+    items,
     images,
-    answer: answer && answer.text ? answer : null,
+    text: items.flatMap((item) => (item.type === 'text' ? [item.text] : [])).join('\n\n'),
     sources: registry.list,
     searchResults,
   }
 }
 
 /** 思考总用时（秒）：各思考块用时之和，至少 1 秒；有块缺少用时时返回 null。 */
-export const getTotalThinkingSeconds = (steps: Step[], now: number) => {
+const getTotalThinkingSeconds = (items: ReplyItem[], now: number) => {
   let total = 0
-  for (const step of steps) {
+  for (const step of items) {
     if (step.type === 'thinking') {
       for (const block of step.blocks) {
         if (block.elapsedSeconds !== undefined) {
@@ -434,21 +429,21 @@ export const getTotalThinkingSeconds = (steps: Step[], now: number) => {
 /** 折叠区标题 */
 export const getAreaTitle = (
   view: ReplyView,
-  streaming: boolean,
+  active: boolean,
   now: number,
-  hasResponse = view.answer !== null
+  hasResponse: boolean
 ) => {
-  if (hasResponse) {
-    const count = getTotalThinkingSeconds(view.steps, now)
+  if (!active) {
+    if (!hasResponse) {
+      return translate('messageThinkStopped')
+    }
+    const count = getTotalThinkingSeconds(view.items, now)
     if (count === null) {
       return translate('thinkingSwitch')
     }
     return translate(count === 1 ? 'messageThinkDuration' : 'messageThinkDurationPlural', { count })
   }
-  if (!streaming) {
-    return translate('messageThinkStopped')
-  }
-  const last = view.steps.at(-1)
+  const last = view.items.at(-1)
   if (last?.type === 'search' && last.status === 'wip') {
     return translate(isImageSearchKind(last.kind) ? 'imageSearching' : 'deepSearchSearching')
   }

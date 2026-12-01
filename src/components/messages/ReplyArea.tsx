@@ -50,64 +50,89 @@ const useTicker = (active: boolean, interval: number) => {
   return tick
 }
 
-/**
- * 思考与工具步骤的时间线：
- * 开启深度思考时带可折叠的标题（正在思考 / 正在搜索 / 正在浏览网页 / 已思考（用时 N 秒））；
- * 未开启时只有工具步骤（如普通搜索的「已阅读 N 个网页」）。
- */
+/** 正文按流式顺序独立显示，折叠只影响思考和工具步骤。 */
 export const ReplyArea = memo(function ReplyArea({
   message,
   view,
   streaming,
-  hasResponse,
+  hasTemplate,
 }: {
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
-  hasResponse: boolean
+  hasTemplate: boolean
 }) {
   useTranslate()
   const [open, setOpen] = useState(true)
-  const titleActive = streaming && !hasResponse
-  useTicker(titleActive, 1000)
-  if (view.steps.length === 0 && !(message.thinking && streaming)) {
-    return null
-  }
+  const { items, sources } = view
+  const hasSteps = items.some((item) => item.type !== 'text')
   // 未记录请求开关时，按是否有思考内容显示标题。
-  const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
-  const title = thinking ? getAreaTitle(view, streaming, Date.now(), hasResponse) : null
+  const thinking = message.thinking ?? items.some((item) => item.type === 'thinking')
+  const last = items.at(-1)
+  const titleActive = streaming && last?.type !== 'text'
+  const hasResponse =
+    hasTemplate ||
+    last?.type === 'text' ||
+    (message.status === 'done' && (!!view.text || view.images.length > 0))
   const stopped = !streaming && !hasResponse
+  const showTitle = thinking && (hasSteps || streaming)
   return (
-    <div className={styles.area}>
-      {title ? (
-        <div className={styles.title} onClick={() => setOpen((value) => !value)}>
-          <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
-            <IconThinkOutline16 />
-          </span>
-          <span className={clsx(styles.titleText, titleActive && styles.shimmer)}>{title}</span>
-          {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
+    <>
+      {showTitle ? (
+        <div className={!open || !hasSteps ? styles.area : undefined}>
+          <button
+            type="button"
+            className={styles.title}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
+              <IconThinkOutline16 />
+            </span>
+            <span className={clsx(styles.titleText, titleActive && styles.shimmer)}>
+              {getAreaTitle(view, titleActive, Date.now(), hasResponse)}
+            </span>
+            {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
+          </button>
         </div>
       ) : null}
-      {open || !title ? (
-        <div className={styles.steps}>
-          {view.steps.map((step, index) => (
-            <StepItem
-              key={stepKey(step, index)}
-              step={step}
-              message={message}
-              sources={view.sources}
-              streaming={streaming}
-              isLast={index === view.steps.length - 1}
+      {items.map((item, index) => {
+        const next = items[index + 1]
+        if (item.type === 'text') {
+          return (
+            <Markdown
+              key={item.key}
+              className="ds-assistant-message-main-content"
+              content={item.markdown}
+              loading={streaming && !next}
+              cacheKey={`${message.id}-${item.key}`}
+              disableLink={false}
+              sources={sources}
             />
-          ))}
-        </div>
-      ) : null}
-    </div>
+          )
+        }
+        if (!open && showTitle) {
+          return null
+        }
+        const isLast = !next || next.type === 'text'
+        return (
+          <div key={stepKey(item, index)} className={isLast ? styles.area : undefined}>
+            <StepItem
+              step={item}
+              message={message}
+              sources={sources}
+              streaming={streaming}
+              isLast={isLast}
+            />
+          </div>
+        )
+      })}
+    </>
   )
 })
 
 const stepKey = (step: Step, index: number) =>
-  step.type === 'thinking' || step.type === 'text' || step.type === 'search'
+  step.type === 'thinking' || step.type === 'search'
     ? step.key
     : step.type === 'tool'
       ? (step.calls[0]?.id ?? `tool-${index}`)
@@ -142,18 +167,6 @@ const StepItem = ({
         </ContentItem>
       )
     }
-    case 'text':
-      return (
-        <ContentItem isLast={isLast} active={false}>
-          <Markdown
-            content={step.markdown}
-            loading={streaming && isLast}
-            cacheKey={`${message.id}-${step.key}`}
-            disableLink={false}
-            sources={sources}
-          />
-        </ContentItem>
-      )
     case 'search':
       return <SearchRow step={step} message={message} streaming={streaming} isLast={isLast} />
     case 'open':
