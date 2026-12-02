@@ -214,6 +214,9 @@ const message: Read<ChatMessage> = (value) => {
     )(item.status),
     thinking_enabled: boolean(item.thinking_enabled),
     search_enabled: boolean(item.search_enabled),
+    ...('seekgo_genui_enabled' in item
+      ? { seekgo_genui_enabled: boolean(item.seekgo_genui_enabled) }
+      : {}),
     accumulated_token_usage: count(item.accumulated_token_usage),
     inserted_at: time(item.inserted_at),
     fragments: list(fragment)(item.fragments).filter((item): item is Fragment => item !== null),

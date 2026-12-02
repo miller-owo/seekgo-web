@@ -147,6 +147,16 @@ The model can override the provider, model, size, aspect ratio, resolution, and 
 
 > Image endpoints and custom tools must allow **cross-origin browser requests**. SeekGo has no proxy.
 
+### Enhanced interface
+
+Turn on **Settings → General → Enhanced interface** (off by default). Try asking, “Show sample monthly sales in an interactive chart and sortable table.” SeekGo renders `dsh-ui` blocks in assistant replies as charts, tables, forms, and other interactive components using the [dsh-genui format](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md).
+
+- Sorting, filtering, and quizzes run locally. Actions that ask AI to follow up go in the message box for you to review and send.
+- The switch only affects replies created afterward. Existing replies, even in the same chat, keep their original display mode.
+- Some form and quiz state is stored in your browser. The browser loads embedded external media directly.
+- Completed blocks can be exported as standalone HTML or `.genui.json`.
+- SeekGo embeds the [v0.17.0](https://github.com/omdsh-dev/dsh-genui/releases/tag/v0.17.0) renderer. DSH's session dock, template gallery, and host tools are not included.
+
 ### Long-context compression
 
 Enable compression in **Settings → General**. The model decides when to fold older, consumed conversation rounds into summaries using built-in `compress`, `decompress`, `search_context`, and `acp_status` tools.

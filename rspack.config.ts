@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
@@ -14,6 +15,22 @@ const openBrowser = process.env.DSGO_OPEN === '1'
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
 ) as { version: string }
+
+const require = createRequire(import.meta.url)
+const genuiPackage = require.resolve('@changfenhuang/dsh-genui/package.json')
+const { version: genuiVersion } = JSON.parse(readFileSync(genuiPackage, 'utf8')) as {
+  version: string
+}
+const genuiAssetDir = `static/genui/${genuiVersion}/`
+const genuiAssets = [
+  'echarts-core',
+  'echarts-full',
+  'icons',
+  'maplibre',
+  'mermaid',
+  'three',
+  'standalone-runtime',
+]
 
 const cssLoader = {
   loader: 'builtin:lightningcss-loader',
@@ -62,7 +79,9 @@ export const createConfig = ({
       { test: /\.css$/, exclude: /\.module\.css$/, type: 'css', use: [cssLoader] },
       {
         test: /\.(j|t)sx?$/,
-        exclude: /[\\/]node_modules[\\/]/,
+        exclude: (file) =>
+          /[\\/]node_modules[\\/]/.test(file) &&
+          !/[\\/]@changfenhuang[\\/]dsh-genui[\\/]src[\\/]/.test(file),
         loader: 'builtin:swc-loader',
         options: {
           jsc: {
@@ -86,9 +105,24 @@ export const createConfig = ({
       favicon: path.resolve(root, 'src/assets/seekgo-favicon.png'),
       meta: { 'application-version': version },
     }),
-    new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
+    new rspack.DefinePlugin({
+      __API_ORIGIN__: JSON.stringify(apiOrigin),
+      __GENUI_ASSET_DIR__: JSON.stringify(genuiAssetDir),
+    }),
     new rspack.CopyRspackPlugin({
       patterns: [
+        ...genuiAssets.map((asset) => ({
+          from: path.join(path.dirname(genuiPackage), 'lib/assets', `${asset}.js`),
+          to: `${genuiAssetDir}${asset}.js`,
+          toType: 'file' as const,
+          // 这些是上游已构建的独立脚本，不能再经应用的压缩器重写。
+          info: { minimized: true },
+        })),
+        {
+          from: path.join(path.dirname(genuiPackage), 'THIRD_PARTY_NOTICES.md'),
+          to: 'licenses/dsh-genui-THIRD-PARTY.md',
+          toType: 'file',
+        },
         { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
         { from: path.resolve(root, 'NOTICE'), to: 'NOTICE', toType: 'file' },
         { from: path.resolve(root, 'licenses'), to: 'licenses', toType: 'dir' },

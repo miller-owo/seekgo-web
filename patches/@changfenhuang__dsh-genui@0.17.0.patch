@@ -1,0 +1,68 @@
+diff --git a/lib/types/client/embed.d.ts b/lib/types/client/embed.d.ts
+index a3e0270ce2c128ac4bbecf21508fc0186f0099f7..f63535fd4af3953d1925b3947412b7d04fdc2468 100644
+--- a/lib/types/client/embed.d.ts
++++ b/lib/types/client/embed.d.ts
+@@ -1,11 +1,15 @@
+ /** Public bundler entry for hosts that embed GenUI without the DSH plugin runtime. */
+ export { GenuiBlock } from './GenuiBlock.tsx';
++export { ExportableGenuiBlock } from './artifact/ExportableGenuiBlock.tsx';
+ export { GenuiActionContext } from './action-context.ts';
+ export { ErrorBoundary } from './ErrorBoundary.tsx';
+ export { isRenderableProcess, processGenuiSpec } from './guard.ts';
++export { resolveFenceSpec } from '../shared/fence-resolve.ts';
++export { walkGenuiNodes } from './walk-spec.ts';
++export { setLocale as setGenuiLocale } from './i18n/runtime.ts';
+ export { setGenuiAssetBase } from './asset-loader.ts';
+ export type { GenuiSpec } from './spec.ts';
+-export type { BlockInteractionState } from './interaction-store.ts';
++export { fenceStateKey, type BlockInteractionState } from './interaction-store.ts';
+ export { analyzeGenuiPortability, buildStandaloneHtml, createGenuiArtifact, downloadGenuiArtifactHtml, downloadGenuiArtifactJson, parseGenuiArtifact, serializeGenuiArtifact, } from './artifact/index.ts';
+ export type { GenuiArtifactV1, GenuiPortabilityReport } from './artifact/index.ts';
+ /** Trusted host configuration, separate from model-authored JSON. */
+diff --git a/package.json b/package.json
+index 6472166d0fcc103d195f463360aee82186dfeb92..20001b212db20afcc172b99c2c144ca68fc003f4 100644
+--- a/package.json
++++ b/package.json
+@@ -17,7 +17,10 @@
+     },
+     "./package.json": "./package.json",
+     "./icon": "./assets/genui-icon.svg",
+-    "./embed": "./src/client/embed.ts",
++    "./embed": {
++      "types": "./lib/types/client/embed.d.ts",
++      "default": "./src/client/embed.ts"
++    },
+     "./assets/mermaid": "./src/client/asset-mermaid.ts",
+     "./assets/three": "./src/client/asset-three.ts",
+     "./assets/echarts-core": "./src/client/asset-echarts-core.ts",
+diff --git a/src/client/embed.ts b/src/client/embed.ts
+index 7317b51006106193a806fbea1b90813352b26cbf..5ab144027e1d381543b53e70babc8e072cfd0faa 100644
+--- a/src/client/embed.ts
++++ b/src/client/embed.ts
+@@ -1,12 +1,16 @@
+ /// <reference path="../css-modules.d.ts" />
+ /** Public bundler entry for hosts that embed GenUI without the DSH plugin runtime. */
+ export { GenuiBlock } from './GenuiBlock.tsx'
++export { ExportableGenuiBlock } from './artifact/ExportableGenuiBlock.tsx'
+ export { GenuiActionContext } from './action-context.ts'
+ export { ErrorBoundary } from './ErrorBoundary.tsx'
+ export { isRenderableProcess, processGenuiSpec } from './guard.ts'
++export { resolveFenceSpec } from '../shared/fence-resolve.ts'
++export { walkGenuiNodes } from './walk-spec.ts'
++export { setLocale as setGenuiLocale } from './i18n/runtime.ts'
+ export { setGenuiAssetBase } from './asset-loader.ts'
+ export type { GenuiSpec } from './spec.ts'
+-export type { BlockInteractionState } from './interaction-store.ts'
++export { fenceStateKey, type BlockInteractionState } from './interaction-store.ts'
+ export {
+   analyzeGenuiPortability,
+   buildStandaloneHtml,
+diff --git a/src/client/primitive-adapter.ts b/src/client/primitive-adapter.ts
+index 79cbd56149ea4f66c15cccf4cc387f464dcf6b45..28f8c5ce416e3ed8817ab04da925601e4a7f166e 100644
+--- a/src/client/primitive-adapter.ts
++++ b/src/client/primitive-adapter.ts
+@@ -1,2 +1,2 @@
+-export { CodeBlock, DiffBlock, JsonTree, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
+-export type { DiffBlockLabels, JsonTreeLabels } from '@deepseek-ai/dsh-client-ui-primitives'
++export { CodeBlock, DiffBlock, JsonTree, writeClipboard } from './standalone/primitive-adapter.tsx'
++export type { DiffBlockLabels, JsonTreeLabels } from './standalone/primitive-adapter.tsx'

@@ -1,0 +1,8 @@
+.fence {
+  --dsw-alias-state-business-primary: var(--dsw-alias-brand-text);
+
+  min-width: 0;
+  margin: 16px 0;
+  font-family: var(--dsw-font-family);
+  line-height: 1.5;
+}

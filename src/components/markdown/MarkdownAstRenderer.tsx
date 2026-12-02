@@ -10,6 +10,8 @@ import type {
 } from 'mdast'
 import { CitationLink } from '../search/CitationLink.js'
 import { CodeBlock } from './CodeBlock.js'
+import { GENUI_LANGUAGE } from '../../services/genui.js'
+import { GenuiFence, GenuiReplyContext, type GenuiReplyScope } from './GenuiFence.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
 
@@ -192,7 +194,14 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             </p>
           )
         case 'code':
-          return (
+          return node.lang === GENUI_LANGUAGE ? (
+            <GenuiFence
+              key={index}
+              code={node.value}
+              loading={loading}
+              offset={node.position?.start.offset ?? index}
+            />
+          ) : (
             <CodeBlock
               key={index}
               code={node.value}
@@ -217,10 +226,12 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   onUpdate,
   className,
   loading = false,
+  genui,
 }: {
   ast: Root
   className?: string
   loading?: boolean
+  genui?: GenuiReplyScope
   /**
    * layoutEffect 之后触发 -> 进行页面滚动
    */
@@ -234,14 +245,16 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
 
   return useMemo(
     () => (
-      <div className={clsx('ds-markdown', className)}>
-        {/* 解析器在根节点下产出块级内容。 */}
-        <MarkdownBlockContentOrDefinitionContent
-          nodes={ast.children as Array<BlockContent | DefinitionContent>}
-          loading={loading}
-        />
-      </div>
+      <GenuiReplyContext.Provider value={genui}>
+        <div className={clsx('ds-markdown', className)}>
+          {/* 解析器在根节点下产出块级内容。 */}
+          <MarkdownBlockContentOrDefinitionContent
+            nodes={ast.children as Array<BlockContent | DefinitionContent>}
+            loading={loading}
+          />
+        </div>
+      </GenuiReplyContext.Provider>
     ),
-    [className, ast.children, loading]
+    [className, ast.children, loading, genui]
   )
 })

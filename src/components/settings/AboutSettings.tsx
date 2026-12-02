@@ -76,6 +76,12 @@ export const AboutSettings = () => {
         }
       />
       <Credit
+        name="dsh-genui"
+        license="MIT"
+        href="https://github.com/omdsh-dev/dsh-genui"
+        description={t('aboutCreditGenui')}
+      />
+      <Credit
         name="deepseek-ai/chat-demo"
         license="MIT"
         href="https://github.com/deepseek-ai/chat-demo"
@@ -93,6 +99,9 @@ export const AboutSettings = () => {
         </a>
         <a href="licenses/billion-context-LICENSE.txt" target="_blank" rel="noreferrer">
           billion-context license
+        </a>
+        <a href="licenses/dsh-genui-LICENSE.txt" target="_blank" rel="noreferrer">
+          {t('aboutLicenseGenui')}
         </a>
         <a href="licenses/chat-demo-LICENSE.txt" target="_blank" rel="noreferrer">
           chat-demo license

@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import type { Source } from '../../services/chat/view.js'
 import { toMdAst } from '../../services/markdown/parse.js'
 import { useScrollToBottom } from '../messages/scrollContext.js'
+import type { GenuiReplyScope } from './GenuiFence.js'
 import { MarkdownAstRenderer } from './MarkdownAstRenderer.js'
 import { useThrottleMarkdownRender } from './useThrottleMarkdownRender.js'
 import './markdown.css'
@@ -18,6 +19,7 @@ export const Markdown = memo(function Markdown({
   className,
   disableLink,
   sources,
+  genui,
 }: {
   content: string
   loading: boolean
@@ -25,7 +27,12 @@ export const Markdown = memo(function Markdown({
   className?: string
   disableLink: boolean
   sources?: Source[]
+  genui?: Omit<GenuiReplyScope, 'sourceId'>
 }) {
+  const scope = useMemo(
+    () => (genui ? { ...genui, sourceId: cacheKey } : undefined),
+    [genui, cacheKey]
+  )
   const scrollToBottom = useScrollToBottom()
   const throttledMarkdown = useThrottleMarkdownRender(content, loading)
   const ast = useMemo(
@@ -38,6 +45,7 @@ export const Markdown = memo(function Markdown({
       className={className}
       ast={ast}
       loading={loading}
+      genui={scope}
       onUpdate={scrollToBottom}
     />
   ) : null

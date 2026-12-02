@@ -23,6 +23,7 @@ type Settings = {
   readLink: boolean
   /** 启用模型驱动的长上下文压缩（billion-context 功能级移植） */
   contextCompression: boolean
+  enhancedUi: boolean
   siderCollapsed: boolean
 }
 
@@ -37,6 +38,7 @@ const KEYS = {
   searchOn: 'seekgo:search-on',
   readLink: 'seekgo:read-link',
   contextCompression: 'seekgo:context-compression',
+  enhancedUi: 'seekgo:enhanced-ui',
   siderCollapsed: 'seekgo:sider-collapsed',
 } as const
 
@@ -129,6 +131,7 @@ export const useSettings = create<Settings>(() => ({
   searchOn: read(KEYS.searchOn) !== 'false',
   readLink: initialReadLink,
   contextCompression: read(KEYS.contextCompression) === 'true',
+  enhancedUi: read(KEYS.enhancedUi) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 }))
 
@@ -181,6 +184,11 @@ export const setReadLink = (readLink: boolean) => {
 export const setContextCompression = (contextCompression: boolean) => {
   write(KEYS.contextCompression, String(contextCompression))
   useSettings.setState({ contextCompression })
+}
+
+export const setEnhancedUi = (enhancedUi: boolean) => {
+  write(KEYS.enhancedUi, String(enhancedUi))
+  useSettings.setState({ enhancedUi })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

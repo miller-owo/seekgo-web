@@ -147,6 +147,16 @@ export default defineConfig(createConfig({ apiOrigin: 'https://your-gateway.exam
 
 > 生图接口和自定义工具必须允许**浏览器跨域请求**。SeekGo 没有代理。
 
+### 增强版界面
+
+在 **设置 → 通用设置 → 增强版界面** 中打开（默认关闭）。试试问「用交互式图表和可排序表格展示一组月度销售示例」。SeekGo 会把回复中符合 [dsh-genui 格式](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md)的 `dsh-ui` 代码块显示为图表、表格、表单等交互组件。
+
+- 排序、筛选和测验等操作在浏览器里完成。需要 AI 跟进的操作会先进入输入框，由你确认发送。
+- 开关只影响之后生成的新回复，同一个会话也可以保留先前的交互界面。已有回复的显示方式不会随开关改变。
+- 表单和测验的部分交互状态保存在本机浏览器。嵌入外部资源时，资源地址会由浏览器直接访问。
+- 完成的区块可单独导出为独立 HTML 或 `.genui.json`。
+- SeekGo 嵌入的是 [v0.17.0](https://github.com/omdsh-dev/dsh-genui/releases/tag/v0.17.0) 渲染器；DSH 的会话面板、模板库和宿主工具没有移植。
+
 ### 长上下文压缩
 
 在**设置 → 通用设置**中开启。模型通过内置的 `compress`、`decompress`、`search_context` 和 `acp_status` 工具，自行决定何时把较早、已经消费完的对话轮次折成摘要。

@@ -177,6 +177,10 @@ export const en = {
   backupInvalidBranches: 'The message branches in this file are corrupted and cannot be imported.',
   backupInvalidFiles: 'The attachment data in this file is corrupted and cannot be imported.',
   settingsLocalePreference: 'Language',
+  settingsEnhancedUi: 'Enhanced interface',
+  settingsEnhancedUiDescription:
+    'Let AI generate interactive charts, tables, and forms in new replies. Turning this off keeps existing interfaces.',
+  genuiActionDrafted: 'Added the action to the message box. Send it to share it with AI.',
   settingsTtsVoice: 'Read-aloud voice',
   settingsTtsVoiceStella: 'Stella (female)',
   settingsTtsVoiceTide: 'Tide (male)',
@@ -290,6 +294,9 @@ export const en = {
     'A functional port of long-context compression and the analysis panel: the model can call compress / decompress / search_context / acp_status to fold older messages into summaries while the originals stay on this device; the panel’s token, cache, compression-block, and cost estimates also follow the original project.',
   aboutLicenseMitAttribution: 'MIT + attribution term',
   aboutBillionAttribution: 'This product uses a functionally ported version of billion-context.',
+  aboutLicenseGenui: 'GenUI license',
+  aboutCreditGenui:
+    'Enhanced interface uses the dsh-genui browser renderer for interactive AI replies.',
   aboutCreditChatDemo: 'The SeekGo interface is derived from deepseek-ai/chat-demo.',
   aboutLicenseTitle: 'Licenses and third-party notices',
   aboutLicenseDescription:

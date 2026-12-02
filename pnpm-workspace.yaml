@@ -1,0 +1,12 @@
+# SeekGo 只使用浏览器渲染器，不需要 Harness 的宿主服务。
+packageExtensions:
+  '@changfenhuang/dsh-genui@0.17.0':
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-agent':
+        optional: true
+      '@deepseek-ai/dsh-agent-loop':
+        optional: true
+      '@deepseek-ai/dsh-client-ui-primitives':
+        optional: true
+patchedDependencies:
+  '@changfenhuang/dsh-genui@0.17.0': patches/@changfenhuang__dsh-genui@0.17.0.patch

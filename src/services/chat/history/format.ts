@@ -57,6 +57,8 @@ export type ChatMessage = {
   status: ChatMessageStatus
   thinking_enabled: boolean
   search_enabled: boolean
+  /** SeekGo 扩展：助手回复生成时是否启用交互界面。 */
+  seekgo_genui_enabled?: boolean
   /** 沿分支累计的上下文 token */
   accumulated_token_usage: number
   inserted_at: Iso8601Utc

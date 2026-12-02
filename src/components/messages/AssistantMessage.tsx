@@ -73,7 +73,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <div className={clsx(styles.message, enter && styles.enter)}>
       {refused ? null : (
-        <ReplyArea message={message} view={view} streaming={streaming} hasTemplate={!!template} />
+        <ReplyArea
+          sessionId={sessionId}
+          message={message}
+          view={view}
+          streaming={streaming}
+          hasTemplate={!!template}
+        />
       )}
       {!refused && generatedImages.length > 0 ? (
         <div className={styles.gallery}>

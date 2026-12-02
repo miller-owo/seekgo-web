@@ -3,78 +3,79 @@
   color: var(--dsw-alias-label-primary);
 }
 
-.ds-markdown strong {
+/* 生成界面内部沿用各组件自身的排版。 */
+.ds-markdown strong:where(:not([data-genui] *)) {
   font-weight: 600;
 }
 
-.ds-markdown img {
+.ds-markdown img:where(:not([data-genui] *)) {
   max-width: 100%;
 }
 
 .ds-markdown {
-  h1 {
+  h1:where(:not([data-genui] *)) {
     font: var(--dsw-font-markdown-h1);
   }
-  h2 {
+  h2:where(:not([data-genui] *)) {
     font: var(--dsw-font-markdown-h2);
   }
-  h3 {
+  h3:where(:not([data-genui] *)) {
     font: var(--dsw-font-markdown-h3);
   }
-  h4 {
+  h4:where(:not([data-genui] *)) {
     font: var(--dsw-font-markdown-h4);
   }
-  h5,
-  h6 {
+  h5:where(:not([data-genui] *)),
+  h6:where(:not([data-genui] *)) {
     font: var(--dsw-font-markdown-base-strong);
   }
 }
 .ds-markdown {
-  h1 strong,
-  h2 strong,
-  h3 strong,
-  h4 strong,
-  h5 strong,
-  h6 strong {
+  h1 strong:where(:not([data-genui] *)),
+  h2 strong:where(:not([data-genui] *)),
+  h3 strong:where(:not([data-genui] *)),
+  h4 strong:where(:not([data-genui] *)),
+  h5 strong:where(:not([data-genui] *)),
+  h6 strong:where(:not([data-genui] *)) {
     font-weight: inherit;
   }
 }
 .ds-markdown {
-  h1,
-  h2,
-  h3 {
+  h1:where(:not([data-genui] *)),
+  h2:where(:not([data-genui] *)),
+  h3:where(:not([data-genui] *)) {
     margin: 32px 0 16px 0;
   }
 }
 .ds-markdown {
-  h4,
-  h5,
-  h6,
+  h4:where(:not([data-genui] *)),
+  h5:where(:not([data-genui] *)),
+  h6:where(:not([data-genui] *)),
   .ds-markdown-paragraph {
     margin: 16px 0;
   }
 }
 
 .ds-markdown {
-  h4 + ul,
-  h5 + ul,
-  h6 + ul,
-  h4 + ol,
-  h5 + ol,
-  h6 + ol {
+  h4 + ul:where(:not([data-genui] *)),
+  h5 + ul:where(:not([data-genui] *)),
+  h6 + ul:where(:not([data-genui] *)),
+  h4 + ol:where(:not([data-genui] *)),
+  h5 + ol:where(:not([data-genui] *)),
+  h6 + ol:where(:not([data-genui] *)) {
     margin-top: 8px;
   }
-  h4:has(+ ul),
-  h5:has(+ ul),
-  h6:has(+ ul),
-  h4:has(+ ol),
-  h5:has(+ ol),
-  h6:has(+ ol) {
+  h4:has(+ ul):where(:not([data-genui] *)),
+  h5:has(+ ul):where(:not([data-genui] *)),
+  h6:has(+ ul):where(:not([data-genui] *)),
+  h4:has(+ ol):where(:not([data-genui] *)),
+  h5:has(+ ol):where(:not([data-genui] *)),
+  h6:has(+ ol):where(:not([data-genui] *)) {
     margin-bottom: 8px;
   }
 }
 
-.ds-markdown a:not(.ds-a) {
+.ds-markdown a:not(.ds-a):where(:not([data-genui] *)) {
   color: var(--dsw-alias-brand-text);
   transition: box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
   position: relative;
@@ -92,24 +93,24 @@
   }
 }
 
-.ds-markdown a:not(.ds-a):focus-visible {
+.ds-markdown a:not(.ds-a):focus-visible:where(:not([data-genui] *)) {
   box-shadow: 0 0 0 2px var(--dsw-alias-brand-text);
 }
 
-.ds-markdown li > ul,
-.ds-markdown li > ol {
+.ds-markdown li > ul:where(:not([data-genui] *)),
+.ds-markdown li > ol:where(:not([data-genui] *)) {
   margin-top: 4px;
 }
 
-.ds-markdown ul,
-.ds-markdown ol {
+.ds-markdown ul:where(:not([data-genui] *)),
+.ds-markdown ol:where(:not([data-genui] *)) {
   margin: 16px 0;
   padding-left: 18px;
 }
-.ds-markdown li:not(:first-child) {
+.ds-markdown li:not(:first-child):where(:not([data-genui] *)) {
   margin-top: 6px;
 }
-.ds-markdown li::marker {
+.ds-markdown li:where(:not([data-genui] *))::marker {
   line-height: 28px;
   color: var(--dsw-alias-label-secondary);
 }
@@ -127,16 +128,16 @@
   display: inline;
 }
 
-.ds-markdown ul ol,
-.ds-markdown ol ol {
+.ds-markdown ul ol:where(:not([data-genui] *)),
+.ds-markdown ol ol:where(:not([data-genui] *)) {
   list-style-position: inside;
   padding-left: 0;
-  li p {
+  li p:where(:not([data-genui] *)) {
     display: inline;
   }
 }
 
-.ds-markdown hr {
+.ds-markdown hr:where(:not([data-genui] *)) {
   display: block;
   border: none;
   height: 1px;
@@ -144,18 +145,18 @@
   background: var(--dsw-alias-border-l2);
 }
 
-.ds-markdown blockquote {
+.ds-markdown blockquote:where(:not([data-genui] *)) {
   border-left: 2px solid var(--dsw-alias-label-caption);
   margin: 16px 0 0;
   padding-left: 14px;
 }
 
-.ds-markdown table {
+.ds-markdown table:where(:not([data-genui] *)) {
   border-collapse: collapse;
   width: max-content;
   max-width: max-content;
 }
-.ds-markdown th {
+.ds-markdown th:where(:not([data-genui] *)) {
   text-align: start;
   padding: 10px 16px;
   border-bottom: 1px solid var(--dsw-alias-border-l3);
@@ -165,10 +166,10 @@
   max-width: min(30vw, 320px);
   min-width: 100px;
 }
-.ds-markdown th:first-child {
+.ds-markdown th:first-child:where(:not([data-genui] *)) {
   padding-left: 0;
 }
-.ds-markdown td {
+.ds-markdown td:where(:not([data-genui] *)) {
   padding: 10px 16px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   font: var(--dsw-font-markdown-table);
@@ -176,20 +177,20 @@
   max-width: min(30vw, 320px);
   min-width: 100px;
 }
-.ds-markdown td:first-child {
+.ds-markdown td:first-child:where(:not([data-genui] *)) {
   padding-left: 0;
 }
-.ds-markdown td:last-child {
+.ds-markdown td:last-child:where(:not([data-genui] *)) {
   padding-right: 0;
 }
 
-.ds-markdown pre {
+.ds-markdown pre:where(:not([data-genui] *)) {
   margin: 16px 0;
   font-family: var(--ds-font-family-code);
   overflow: auto;
 }
 
-.ds-markdown code {
+.ds-markdown code:where(:not([data-genui] *)) {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
@@ -201,12 +202,12 @@
   padding: 0 5px;
 }
 .ds-markdown {
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
+  h1:where(:not([data-genui] *)),
+  h2:where(:not([data-genui] *)),
+  h3:where(:not([data-genui] *)),
+  h4:where(:not([data-genui] *)),
+  h5:where(:not([data-genui] *)),
+  h6:where(:not([data-genui] *)) {
     code {
       font: inherit;
       font-family: var(--ds-font-family-code);
@@ -215,7 +216,7 @@
 }
 
 .ds-markdown {
-  table code {
+  table code:where(:not([data-genui] *)) {
     font-size: 13px;
   }
 }

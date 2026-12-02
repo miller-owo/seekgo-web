@@ -127,6 +127,8 @@ export type AssistantMessage = MessageBranch & {
   search?: boolean
   /** 请求时是否声明 deepseek_read_url；旧回复没有记录时按默认开启处理 */
   readLink?: boolean
+  /** 创建回复时的增强界面开关；旧回复没有记录时，已有 dsh-ui 围栏仍可渲染。 */
+  genuiEnabled?: boolean
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
   latestReminder?: string
   /** 是否允许作为续写前缀；仍需满足回复状态与内容限制。 */

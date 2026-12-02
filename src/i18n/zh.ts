@@ -170,6 +170,10 @@ export const zh = {
   backupInvalidBranches: '文件中的消息分支已损坏，无法导入',
   backupInvalidFiles: '文件中的附件数据已损坏，无法导入',
   settingsLocalePreference: '语言',
+  settingsEnhancedUi: '增强版界面',
+  settingsEnhancedUiDescription:
+    '开启后，AI 可在新回复中生成交互式图表、表格和表单。关闭不影响已有界面。',
+  genuiActionDrafted: '已将操作加入输入框，发送后交给 AI。',
   settingsTtsVoice: '朗读音色',
   settingsTtsVoiceStella: '海星（女声）',
   settingsTtsVoiceTide: '暗潮（男声）',
@@ -277,6 +281,8 @@ export const zh = {
     '长上下文压缩与数据面板的功能级移植：模型可调用 compress / decompress / search_context / acp_status，把较早的对话折成摘要，原文仍保存在本机；分析面板的 token、缓存、压缩块与费用估算也参考了原项目。',
   aboutLicenseMitAttribution: 'MIT + 署名条款',
   aboutBillionAttribution: '本产品使用了 billion-context 的功能级移植。',
+  aboutLicenseGenui: 'GenUI 许可证',
+  aboutCreditGenui: '增强版界面使用 dsh-genui 的浏览器渲染器，在 AI 回复中显示交互组件。',
   aboutCreditChatDemo: 'SeekGo 的界面基于 deepseek-ai/chat-demo 改造。',
   aboutLicenseTitle: '许可证与第三方声明',
   aboutLicenseDescription:

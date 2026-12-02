@@ -76,6 +76,18 @@ them:
 - Bilibili 上善无形: https://space.bilibili.com/4456176
 
 ==============================================================================
+5. dsh-genui - MIT License
+==============================================================================
+
+Copyright (c) 2026 dsh-external
+
+SeekGo embeds the dsh-genui browser renderer for interactive assistant replies.
+The DeepSeek Harness plugin host, dock and tool registration are not included.
+Original project: https://github.com/omdsh-dev/dsh-genui
+License text: licenses/dsh-genui-LICENSE.txt
+Upstream bundled artwork and engine notices: licenses/dsh-genui-THIRD-PARTY.md
+
+==============================================================================
 Third-party dependencies
 ==============================================================================
 

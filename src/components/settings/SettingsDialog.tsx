@@ -24,6 +24,7 @@ import { regionCodes, getRegionName, provinces } from '../../services/location.j
 import {
   isChineseBrowser,
   setContextCompression,
+  setEnhancedUi,
   setLocale,
   setLocation,
   setReadLink,
@@ -117,6 +118,7 @@ const SettingsContent = ({
             <>
               <ThemeSetting />
               <LocaleSetting />
+              <EnhancedUiSetting />
               <TtsVoiceSetting />
               <LocationSetting />
               <CompressionSetting />
@@ -312,6 +314,20 @@ const LocaleSetting = () => {
           onChange={setLocale}
         />
       }
+    />
+  )
+}
+
+const EnhancedUiSetting = () => {
+  const t = useTranslate()
+  const checked = useSettings((state) => state.enhancedUi)
+  const label = t('settingsEnhancedUi')
+  return (
+    <SettingCell
+      label={label}
+      description={t('settingsEnhancedUiDescription')}
+      status={null}
+      action={<Switch checked={checked} label={label} onChange={setEnhancedUi} />}
     />
   )
 }

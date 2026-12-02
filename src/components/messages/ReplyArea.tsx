@@ -1,6 +1,6 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   IconBrowseOutline16,
   IconBrowseWarningOutline16,
@@ -15,7 +15,10 @@ import {
   IconThinkOutline16,
   IconToolsOutline16,
 } from '../base/icons.js'
+import { getDraft, setDraftText } from '../../services/chat/drafts.js'
+import { useChatStore } from '../../services/chat/store.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
+import { appendGenuiAction } from '../../services/genui.js'
 import {
   getAreaTitle,
   isDeepSearchKind,
@@ -31,6 +34,7 @@ import {
   type Step,
 } from '../../services/chat/view.js'
 import { Tooltip } from '../base/Tooltip.js'
+import { showToast } from '../base/toastState.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
@@ -52,11 +56,13 @@ const useTicker = (active: boolean, interval: number) => {
 
 /** 正文按流式顺序独立显示，折叠只影响思考和工具步骤。 */
 export const ReplyArea = memo(function ReplyArea({
+  sessionId,
   message,
   view,
   streaming,
   hasTemplate,
 }: {
+  sessionId: string
   message: AssistantMessage
   view: ReplyView
   streaming: boolean
@@ -64,6 +70,23 @@ export const ReplyArea = memo(function ReplyArea({
 }) {
   useTranslate()
   const [open, setOpen] = useState(true)
+  const onAction = useCallback(
+    (action: string, payload: Record<string, unknown>) => {
+      const { activeId, importingHistory } = useChatStore.getState()
+      if (activeId !== sessionId || importingHistory) {
+        return
+      }
+      setDraftText(sessionId, appendGenuiAction(getDraft(sessionId).text, action, payload))
+      showToast({ key: 'genuiActionDrafted' })
+    },
+    [sessionId]
+  )
+  // 兼容没有开关快照的旧回复；新回复明确记录关闭时始终显示原文。
+  const genuiEnabled = message.genuiEnabled !== false
+  const genui = useMemo(
+    () => (genuiEnabled ? { sessionId, onAction } : undefined),
+    [genuiEnabled, sessionId, onAction]
+  )
   const { items, sources } = view
   const hasSteps = items.some((item) => item.type !== 'text')
   // 未记录请求开关时，按是否有思考内容显示标题。
@@ -108,6 +131,7 @@ export const ReplyArea = memo(function ReplyArea({
               cacheKey={`${message.id}-${item.key}`}
               disableLink={false}
               sources={sources}
+              genui={genui}
             />
           )
         }

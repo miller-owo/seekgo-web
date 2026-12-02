@@ -13,6 +13,7 @@ import {
   useUploads,
 } from '../attachments.js'
 import { enabledCustomTools, getCustomTool } from '../customTools.js'
+import { buildChatSystemPrompt } from '../genui.js'
 import { generateImages, IMAGE_TOOL, IMAGE_TOOL_NAME, imageToolAvailable } from '../imageGen.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -435,7 +436,7 @@ export const bindChatPersistence = () => {
 
 /** 按当前开关创建回复：工具被禁用、输入框关闭或阅读链接关闭都按搜索关闭记录。 */
 const createReply = (): AssistantMessage => {
-  const { thinking, search, searchOn, readLink } = useSettings.getState()
+  const { thinking, search, searchOn, readLink, enhancedUi } = useSettings.getState()
   return {
     id: createId(),
     role: 'assistant',
@@ -444,6 +445,7 @@ const createReply = (): AssistantMessage => {
     thinking,
     search: search && searchOn && readLink,
     readLink,
+    genuiEnabled: enhancedUi,
     prefix: true,
     status: 'pending',
     blocks: [],
@@ -1207,22 +1209,23 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
+        const settings = useSettings.getState()
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
-          : createLatestReminder(useSettings.getState())
+          : createLatestReminder(settings)
         reply = { ...reply, latestReminder }
         updateReply(sessionId, reply)
         persist(sessionId)
-        const compressionEnabled = useSettings.getState().contextCompression
-        const contextSession = compressionEnabled ? getSession(sessionId) : undefined
+        const contextSession = settings.contextCompression ? getSession(sessionId) : undefined
         // 压缩后的请求只带未被折叠的原文；摘要通过 system 注入，原文始终留在本地。
         const compression = contextSession
           ? projectCompressedHistory(contextSession, prepared.history)
           : undefined
-        const system =
-          compression !== undefined
-            ? `${SYSTEM_PROMPT}\n\n${buildCompressionSystemPrompt(compression.blocks)}`
-            : SYSTEM_PROMPT
+        const system = buildChatSystemPrompt(
+          SYSTEM_PROMPT,
+          initial.genuiEnabled === true,
+          compression && buildCompressionSystemPrompt(compression.blocks)
+        )
         let messages = toRequestMessages(
           compression?.history ?? prepared.history,
           prepared.question,
