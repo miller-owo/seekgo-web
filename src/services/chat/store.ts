@@ -3,7 +3,7 @@ import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import { translate } from '../../i18n/index.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, ClientTool, CreateMessageRequest } from '../api/types.js'
+import type { ChatModel, ClientTool, CreateMessageRequest, MessageUsage } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -20,15 +20,19 @@ import * as db from './db.js'
 import {
   applyCompressInput,
   applyDecompressInput,
+  buildCompressionNudge,
   buildCompressionStatus,
   buildCompressionSystemPrompt,
   clearCompression,
   COMPRESSION_TOOLS,
-  filterCompressedHistory,
+  estimateCompressionOutput,
+  projectCompressedHistory,
   isCompressionTool,
   restoreCompressionBlock,
   searchCompressedContext,
+  type ContextInput,
 } from './compression.js'
+import { estimateRequestInput, reportedInputTokens } from './contextTokens.js'
 import {
   clearAllDrafts,
   clearDraft,
@@ -42,6 +46,7 @@ import {
   applyEvent,
   canContinueReply,
   getContextRounds,
+  recordRequestUsage,
   settleReply,
   toRequestMessages,
   toToolCallAssistant,
@@ -107,7 +112,7 @@ const requestTools = (search: boolean, readLink: boolean) => [
 ]
 
 type ToolCallOutcome = { result: ToolResultPart; blocks: ReplyBlock[] }
-type ToolCallContext = { sessionId: string; history: Message[] }
+type ToolCallContext = { sessionId: string; history: Message[]; input: ContextInput }
 
 const toolPrompt = (input: unknown) => {
   if (typeof input === 'object' && input !== null && 'prompt' in input) {
@@ -173,7 +178,7 @@ const runCompressionTool = async (
     return textOutcome(call, 'Session not found.', true)
   }
   if (call.name === 'acp_status') {
-    return textOutcome(call, buildCompressionStatus(session, context.history))
+    return textOutcome(call, buildCompressionStatus(session, context.history, context.input))
   }
   if (call.name === 'search_context') {
     return textOutcome(call, searchCompressedContext(session, context.history, call.input))
@@ -187,7 +192,7 @@ const runCompressionTool = async (
     persist(context.sessionId)
     return textOutcome(call, update.message)
   }
-  const update = applyDecompressInput(session, call.input)
+  const update = applyDecompressInput(session, call.input, context.history)
   if (!update.ok) {
     return textOutcome(call, update.message, true)
   }
@@ -1211,18 +1216,15 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const compressionEnabled = useSettings.getState().contextCompression
         const contextSession = compressionEnabled ? getSession(sessionId) : undefined
         // 压缩后的请求只带未被折叠的原文；摘要通过 system 注入，原文始终留在本地。
-        const contextHistory = contextSession
-          ? filterCompressedHistory(contextSession, prepared.history)
-          : prepared.history
+        const compression = contextSession
+          ? projectCompressedHistory(contextSession, prepared.history)
+          : undefined
         const system =
-          contextSession !== undefined
-            ? `${SYSTEM_PROMPT}\n\n${buildCompressionSystemPrompt(
-                contextSession,
-                prepared.history
-              )}`
+          compression !== undefined
+            ? `${SYSTEM_PROMPT}\n\n${buildCompressionSystemPrompt(compression.blocks)}`
             : SYSTEM_PROMPT
         let messages = toRequestMessages(
-          contextHistory,
+          compression?.history ?? prepared.history,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
@@ -1238,42 +1240,69 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           const roundStart = reply.blocks.length
           // 每一轮都是独立请求；清掉上一轮的结束原因，避免断流时误判为已完成。
           reply = { ...reply, stopReason: undefined, stopDetails: undefined }
+          const payload: CreateMessageRequest = {
+            model: initial.model ?? MODEL,
+            system,
+            messages,
+            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            safety_check: SAFETY_CHECK,
+            ...(tools.length > 0 ? { tools } : {}),
+            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+          }
+          if (compression) {
+            payload.system += buildCompressionNudge(estimateRequestInput(payload))
+          }
+          let initialUsage: MessageUsage | undefined
+          let finalUsage: MessageUsage | undefined
+          const startedAt = Date.now()
           const events = streamMessage(
             useSettings.getState().apiKey ?? '',
-            {
-              model: initial.model ?? MODEL,
-              system,
-              messages,
-              thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-              safety_check: SAFETY_CHECK,
-              ...(tools.length > 0 ? { tools } : {}),
-              ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-            },
+            payload,
             controller.signal
           )
           const blockIndexes = new Map<number, number>()
-          for await (const event of events) {
-            receivedContent ||= event.type === 'content_block_start'
-            if (
-              event.type === 'message_delta' &&
-              (event.delta.stop_reason === 'end_turn' ||
-                event.delta.stop_reason === 'max_tokens') &&
-              event.delta.title?.trim() &&
-              titleRequests.has(controller) &&
-              !controller.signal.aborted &&
-              !get().importingHistory
-            ) {
-              const title = event.delta.title.trim()
-              updateSession(sessionId, (session) =>
-                session.title ? session : { ...session, title }
-              )
-              titleRequests.delete(controller)
+          try {
+            for await (const event of events) {
+              if (event.type === 'message_start' && event.message.usage) {
+                initialUsage = event.message.usage
+              } else if (event.type === 'message_delta' && event.usage) {
+                finalUsage = event.usage
+              }
+              receivedContent ||= event.type === 'content_block_start'
+              if (
+                event.type === 'message_delta' &&
+                (event.delta.stop_reason === 'end_turn' ||
+                  event.delta.stop_reason === 'max_tokens') &&
+                event.delta.title?.trim() &&
+                titleRequests.has(controller) &&
+                !controller.signal.aborted &&
+                !get().importingHistory
+              ) {
+                const title = event.delta.title.trim()
+                updateSession(sessionId, (session) =>
+                  session.title ? session : { ...session, title }
+                )
+                titleRequests.delete(controller)
+              }
+              reply = applyEvent(reply, event, Date.now(), blockIndexes)
+              if (document.visibilityState === 'hidden') {
+                flush()
+              } else {
+                frame ||= requestAnimationFrame(flush)
+              }
             }
-            reply = applyEvent(reply, event, Date.now(), blockIndexes)
-            if (document.visibilityState === 'hidden') {
-              flush()
-            } else {
-              frame ||= requestAnimationFrame(flush)
+          } finally {
+            // 流里的用量是累计快照；费用只记录本次 POST 的最后一份完整用量。
+            if (finalUsage) {
+              reply = recordRequestUsage(reply, {
+                usage: finalUsage,
+                startedAt,
+                model: payload.model,
+                savedContextTokens: compression?.blocks.length ? compression.saved : undefined,
+                summaryTokens: compression
+                  ? estimateCompressionOutput(reply.blocks.slice(roundStart))
+                  : undefined,
+              })
             }
           }
           const roundBlocks = reply.blocks.slice(roundStart)
@@ -1297,10 +1326,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             break
           }
           toolRounds += 1
+          const usage = finalUsage ?? initialUsage
           const { results, blocks: generatedBlocks } = await runToolCalls(
             calls,
             controller.signal,
-            { sessionId, history: prepared.history }
+            {
+              sessionId,
+              history: prepared.history,
+              input: usage
+                ? { tokens: reportedInputTokens(usage), measured: true }
+                : { tokens: estimateRequestInput(payload), measured: false },
+            }
           )
           reply = { ...reply, blocks: [...reply.blocks, ...results, ...generatedBlocks] }
           updateReply(sessionId, reply)

@@ -1,15 +1,9 @@
 import type { ChatModel, MessageUsage } from '../api/types.js'
 import { getVisibleMessages } from './branches.js'
-import {
-  activeCompressionBlocks,
-  buildMessageRefs,
-  countTokens,
-  filterCompressedHistory,
-  messageTokens,
-  messagesTokens,
-  MODEL_CONTEXT_LIMIT,
-} from './compression.js'
-import type { AssistantMessage, CompressedBlock, Message, Session } from './types.js'
+import { buildMessageRefs, projectCompressedHistory, MODEL_CONTEXT_LIMIT } from './compression.js'
+import { reportedInputTokens } from './contextTokens.js'
+import { requestUsageFrom } from './reply.js'
+import type { CompressedBlock, Message, Session } from './types.js'
 
 export type TokenSlice = { key: 'user' | 'assistant' | 'summary'; tokens: number }
 
@@ -153,17 +147,6 @@ const preview = (message: Message) => {
   return text.replace(/\s+/g, ' ').trim().slice(0, 90)
 }
 
-const countRounds = (messages: Message[]) => {
-  let rounds = 0
-  for (let index = 0; index + 1 < messages.length; index++) {
-    if (messages[index].role === 'user' && messages[index + 1].role === 'assistant') {
-      rounds++
-      index++
-    }
-  }
-  return rounds
-}
-
 const countTools = (messages: Message[]): ToolCount[] => {
   const counts = new Map<string, number>()
   for (const message of messages) {
@@ -188,8 +171,7 @@ const cacheRate = (usage: MessageUsage | null): number | null => {
   if (!usage) {
     return null
   }
-  const input =
-    usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens
+  const input = reportedInputTokens(usage)
   return input > 0 ? usage.cache_read_input_tokens / input : null
 }
 
@@ -203,66 +185,57 @@ export const buildSessionAnalysis = (
 ): SessionAnalysis => {
   const path = getVisibleMessages(session)
   const refs = buildMessageRefs(session)
-  const blocks = compressionEnabled ? activeCompressionBlocks(session, path) : []
-  const filtered = compressionEnabled ? filterCompressedHistory(session, path) : path
-  const summaryTokens = blocks.reduce((total, block) => total + countTokens(block.summary), 0)
-  const fullTokens = messagesTokens(path)
-  const visibleTokens = messagesTokens(filtered) + summaryTokens
-  const userTokens = messagesTokens(filtered.filter((message) => message.role === 'user'))
-  const assistantTokens = messagesTokens(filtered.filter((message) => message.role === 'assistant'))
-  const usageAssistants = path.filter(
-    (message): message is AssistantMessage & { usage: MessageUsage } =>
-      message.role === 'assistant' && message.usage !== undefined
+  const view = projectCompressedHistory(
+    compressionEnabled ? session : { ...session, compressions: undefined },
+    path
   )
-  const lastUsageMessage = usageAssistants.at(-1)
-  const usage = lastUsageMessage?.usage ?? null
-  const usageTotals = usageAssistants.reduce<UsageTotals>(
-    (totals, message) => ({
-      input: totals.input + message.usage.input_tokens,
-      cacheRead: totals.cacheRead + message.usage.cache_read_input_tokens,
-      cacheWrite: totals.cacheWrite + message.usage.cache_creation_input_tokens,
-      output: totals.output + message.usage.output_tokens,
-      requests: totals.requests + 1,
-    }),
-    { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, requests: 0 }
+  const { blocks, fullTokens, summaryTokens, userTokens, assistantTokens } = view
+  const filtered = new Set(view.history.map((message) => message.id))
+  const usageRequests = path.flatMap((message) =>
+    message.role === 'assistant' ? requestUsageFrom(message) : []
   )
+  const usage = usageRequests.at(-1)?.usage ?? null
+  const usageTotals: UsageTotals = {
+    input: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    output: 0,
+    requests: usageRequests.length,
+  }
   let totalCost = 0
   let cacheSaved = 0
   let lastCost: CostBreakdown | null = null
-  for (const message of usageAssistants) {
-    const breakdown = usageCost(message.usage, message.model ?? 'deepseek-flash', message.createdAt)
-    totalCost += breakdown.total
-    cacheSaved += breakdown.cacheSaved
-    lastCost = breakdown
-  }
-  const priceModel = lastUsageMessage?.model ?? 'deepseek-flash'
-  const price = PRICING[priceModel] ?? PRICING['deepseek-flash']
-  const multiplier = lastCost?.peak ? PEAK_MULTIPLIER : 1
   let compressionRequests = 0
   let compressionGross = 0
   let compressionSummary = 0
-  if (usageAssistants.length > 0) {
-    for (const block of blocks) {
-      const requestsAfter = usageAssistants.filter(
-        (message) => message.createdAt > block.createdAt
-      ).length
-      const savedTokens = (block.tokensBefore - block.tokensAfter) * requestsAfter
-      compressionGross += (savedTokens * price.cache * multiplier) / 1_000_000
-      compressionSummary += (block.tokensAfter * price.output * multiplier) / 1_000_000
-      compressionRequests += requestsAfter
+  for (const request of usageRequests) {
+    const { usage, startedAt, savedContextTokens, summaryTokens } = request
+    const model = request.model ?? 'deepseek-flash'
+    const cost = usageCost(usage, model, startedAt)
+    usageTotals.input += usage.input_tokens
+    usageTotals.cacheRead += usage.cache_read_input_tokens
+    usageTotals.cacheWrite += usage.cache_creation_input_tokens
+    usageTotals.output += usage.output_tokens
+    totalCost += cost.total
+    cacheSaved += cost.cacheSaved
+    lastCost = cost
+    const price = PRICING[model] ?? PRICING['deepseek-flash']
+    const multiplier = cost.peak ? PEAK_MULTIPLIER : 1
+    if (savedContextTokens !== undefined) {
+      compressionRequests++
+      compressionGross += (savedContextTokens * price.cache * multiplier) / 1_000_000
     }
+    compressionSummary += ((summaryTokens ?? 0) * price.output * multiplier) / 1_000_000
   }
   const compressionNet = compressionGross - compressionSummary
+  const { visibleTokens } = view
   return {
     messages: path.length,
-    rounds: countRounds(path),
+    rounds: view.rounds.length,
     fullTokens,
     visibleTokens,
     summaryTokens,
-    savedTokens: blocks.reduce(
-      (total, block) => total + Math.max(0, block.tokensBefore - block.tokensAfter),
-      0
-    ),
+    savedTokens: view.saved,
     window: MODEL_CONTEXT_LIMIT,
     ratio: visibleTokens / MODEL_CONTEXT_LIMIT,
     slices: [
@@ -291,9 +264,9 @@ export const buildSessionAnalysis = (
     usage,
     usageTotals,
     cacheHitRate: cacheRate(usage),
-    cacheSeries: usageAssistants.slice(-24).map((message) => ({
-      timestamp: message.createdAt,
-      rate: cacheRate(message.usage) ?? 0,
+    cacheSeries: usageRequests.slice(-24).map((request) => ({
+      timestamp: request.startedAt,
+      rate: cacheRate(request.usage) ?? 0,
     })),
     cost: {
       last: lastCost,
@@ -305,26 +278,28 @@ export const buildSessionAnalysis = (
         summary: compressionSummary,
         net: compressionNet,
       },
-      equivalent: totalCost - compressionNet,
+      equivalent: totalCost + compressionNet,
     },
-    largest: filtered
-      .map((message) => ({
-        ref: refs.byId.get(message.id) ?? '?',
-        role: message.role,
-        tokens: messageTokens(message),
-        preview: preview(message),
-      }))
+    largest: view.rounds
+      .flatMap(({ user, reply, userTokens, assistantTokens }) =>
+        filtered.has(user.id)
+          ? [
+              {
+                ref: refs.byId.get(user.id) ?? '?',
+                role: user.role,
+                tokens: userTokens,
+                preview: preview(user),
+              },
+              {
+                ref: refs.byId.get(reply.id) ?? '?',
+                role: reply.role,
+                tokens: assistantTokens,
+                preview: preview(reply),
+              },
+            ]
+          : []
+      )
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, 6),
   }
-}
-
-export const assistantModel = (messages: Message[]): string | null => {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index]
-    if (message.role === 'assistant' && message.model) {
-      return (message as AssistantMessage).model
-    }
-  }
-  return null
 }

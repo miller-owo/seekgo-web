@@ -63,7 +63,7 @@ export const en = {
   analysisNoTools: 'No tool calls yet.',
   analysisLargestMessages: 'Largest visible messages',
   analysisEstimated:
-    'Tokens are estimates over message text and summaries, excluding the system prompt and tool definitions.',
+    'History estimates cover replayed text, tool content, and summaries. They exclude the system prompt, reminders, tool declarations, and attachments and webpages expanded by the API.',
   compressionBannerTitle: 'Compressed {count} context range(s)',
   compressionBannerMeta: 'About {tokens} tokens saved; originals stay on this device',
   compressionView: 'View summaries',

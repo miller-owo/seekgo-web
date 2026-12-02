@@ -45,7 +45,6 @@
 
 - **模型驱动的压缩**：模型把较早、已经消费完的完整对话轮次写成摘要，原文仍保留在本机，可随时恢复。
 - **分析面板**：上下文用量、token 构成、压缩块与回本情况、缓存命中率趋势、工具/图片统计，以及按 DeepSeek 官方 CNY 价格估算的支出、节省与等效费用。
-- **固定 1M 上下文目标。** 界面不要求选择窗口大小；压缩按模型的 1M 窗口管理。
 
 ### 平台
 
@@ -153,7 +152,7 @@ export default defineConfig(createConfig({ apiOrigin: 'https://your-gateway.exam
 在**设置 → 通用设置**中开启。模型通过内置的 `compress`、`decompress`、`search_context` 和 `acp_status` 工具，自行决定何时把较早、已经消费完的对话轮次折成摘要。
 
 - 原文不会在本地被丢弃，可从压缩横幅或分析面板恢复。
-- 目标窗口固定为 **1M tokens**。
+- 模型的上下文窗口为 **1M tokens**。
 - 压缩从下一条消息开始生效；当前轮仍使用原始历史。
 
 ### 分析面板
@@ -189,7 +188,7 @@ SeekGo 是一个静态单页应用，没有应用服务器、代理、数据库�
 | 内容 | Markdown、Prism、KaTeX、Mermaid                              |
 | 存储 | IndexedDB（`idb`）；localStorage 保存设置                    |
 | API  | DeepSeek Anthropic 兼容的 Messages / Files API，SSE 流式传输 |
-| 测试 | 暂无自动化测试；需要手动验证相关行为                         |
+| 测试 | 用 `pnpm test` 运行长上下文回归测试                         |
 
 ```text
 浏览器
@@ -258,19 +257,21 @@ pnpm build
 | `pnpm build`  | 构建生产站点到 `dist/`                 |
 | `pnpm type`   | TypeScript 类型检查                    |
 | `pnpm lint`   | 使用 oxlint 检查                       |
+| `pnpm test`   | 运行长上下文回归测试                   |
 | `pnpm format` | 使用 oxfmt 格式化                      |
 
 ### 提交 PR 之前
 
-运行全部三项检查：
+运行以下检查：
 
 ```sh
 pnpm type
 pnpm lint
+pnpm test
 pnpm build
 ```
 
-目前没有自动化测试，还需要手动验证相关的界面路径。
+另请手动验证相关界面路径。
 
 ### 项目约定
 

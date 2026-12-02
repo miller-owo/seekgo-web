@@ -106,6 +106,15 @@ export type ReplyBlock =
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
+/** 一个实际请求的最后一份服务端用量，以及本次请求已生效的压缩收益快照。 */
+export type RequestUsage = {
+  usage: MessageUsage
+  startedAt: number
+  model: ChatModel | null
+  savedContextTokens?: number
+  summaryTokens?: number
+}
+
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
@@ -127,8 +136,9 @@ export type AssistantMessage = MessageBranch & {
   blocks: ReplyBlock[]
   stopReason?: StopReason
   stopDetails?: StopDetails
-  /** 最近一次请求的用量，续写后更新 */
+  /** 最近一次有用量回报的请求，保留给兼容的历史归档。 */
   usage?: MessageUsage
+  requestUsage?: RequestUsage[]
   error?: {
     /** upload：发送前补传附件失败，请求没有发出 */
     kind: ApiErrorKind | 'upload'
@@ -159,6 +169,8 @@ export type CompressedBlock = {
   /** 1 = 原始消息，2+ = 由摘要再次折叠 */
   tier: number
   active: boolean
+  /** 主动恢复后，即使仍有父块引用也不再作为分支回退摘要。 */
+  restored?: boolean
   children: string[]
   createdAt: number
   /** 折叠前原文与摘要的估算 token，用于展示节省量 */

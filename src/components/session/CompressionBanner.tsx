@@ -19,9 +19,12 @@ export const CompressionBanner = ({ session }: { session: Session }) => {
   const t = useTranslate()
   const enabled = useSettings((state) => state.contextCompression)
   const [open, setOpen] = useState(false)
+  if (!enabled || !session.compressions?.some((block) => block.active)) {
+    return null
+  }
   const messages = getVisibleMessages(session)
   const { blocks, saved } = compressionStats(session, messages)
-  if (!enabled || blocks.length === 0) {
+  if (blocks.length === 0) {
     return null
   }
 

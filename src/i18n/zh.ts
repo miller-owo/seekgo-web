@@ -59,7 +59,8 @@ export const zh = {
   analysisToolCalls: '工具调用',
   analysisNoTools: '还没有工具调用。',
   analysisLargestMessages: '占用最多的可见消息',
-  analysisEstimated: 'token 为估算值，仅统计消息正文、摘要，不含系统提示与工具声明。',
+  analysisEstimated:
+    '历史用量是估算值，包含发送的正文、工具内容和摘要，不计系统提示、提醒、工具声明及服务端展开的附件和网页。',
   compressionBannerTitle: '已压缩 {count} 个上下文片段',
   compressionBannerMeta: '节省约 {tokens} tokens，原文保留在本机',
   compressionView: '查看摘要',

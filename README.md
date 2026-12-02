@@ -45,7 +45,6 @@ Most AI chat clients need a server to hold API keys, proxy requests, or store co
 
 - **Model-driven compression**: the model folds older complete conversation rounds into summaries it writes, while the original messages stay in local storage and can be restored.
 - **Analysis panel**: context usage, token breakdown, compressed blocks and payback, cache-hit trend, tool/media counts, and estimated spend / saved / equivalent cost at DeepSeek's official CNY prices.
-- **Fixed 1M context target.** The UI does not ask you to choose a window; compression is managed against the model's 1M window.
 
 ### Platform
 
@@ -153,7 +152,7 @@ The model can override the provider, model, size, aspect ratio, resolution, and 
 Enable compression in **Settings → General**. The model decides when to fold older, consumed conversation rounds into summaries using built-in `compress`, `decompress`, `search_context`, and `acp_status` tools.
 
 - Originals are never discarded locally; they can be restored from the compression banner or the analysis panel.
-- The target window is fixed at **1M tokens**.
+- The model has a **1M-token context window**.
 - Compression applies from the next message; the current turn keeps its original history.
 
 ### Analysis panel
@@ -189,7 +188,7 @@ SeekGo is a static single-page app. There is no application server, proxy, datab
 | Content | Markdown, Prism, KaTeX, Mermaid                             |
 | Storage | IndexedDB via `idb`; localStorage for settings              |
 | API     | DeepSeek Anthropic-compatible Messages / Files API over SSE |
-| Tests   | No automated suite yet; verify behavior manually            |
+| Tests   | Long-context regression tests via `pnpm test`               |
 
 ```text
 Browser
@@ -258,19 +257,21 @@ The repository ships no hosting integration: build locally and upload `dist/` to
 | `pnpm build`  | Build the production site into `dist/`    |
 | `pnpm type`   | Run TypeScript checks                     |
 | `pnpm lint`   | Lint with oxlint                          |
+| `pnpm test`   | Run long-context regression tests         |
 | `pnpm format` | Format with oxfmt                         |
 
 ### Before opening a pull request
 
-Run all three checks:
+Run the checks:
 
 ```sh
 pnpm type
 pnpm lint
+pnpm test
 pnpm build
 ```
 
-There is no automated test suite yet, so also verify the relevant UI path manually.
+Also verify the relevant UI path manually.
 
 ### Project conventions
 

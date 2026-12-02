@@ -13,11 +13,12 @@ import type {
   Message,
   ReplyBlock,
   ReplyStatus,
+  RequestUsage,
   ToolResultPart,
   ToolUsePart,
   UserMessage,
 } from './types.js'
-import { isCompressionTool } from './compression.js'
+import { isCompressionTool } from './compressionToolNames.js'
 
 /**
  * 文件按 Files API 的 file_id（附件的 serverId）引用：图片用 image 块，其余用 document 块。
@@ -112,7 +113,7 @@ export const applyEvent = (
     reply.status === 'streaming' ? reply : { ...reply, status: 'streaming' }
   switch (event.type) {
     case 'message_start':
-      return { ...next, usage: event.message.usage ?? next.usage }
+      return next
     case 'content_block_start': {
       blockIndexes.delete(event.index)
       const block = toReplyBlock(event.content_block, now)
@@ -172,12 +173,24 @@ export const applyEvent = (
         ...next,
         stopReason: event.delta.stop_reason,
         stopDetails: event.delta.stop_details,
-        usage: event.usage ?? next.usage,
       }
     default:
       return next
   }
 }
+
+export const requestUsageFrom = (reply: AssistantMessage): RequestUsage[] =>
+  reply.requestUsage ??
+  (reply.usage ? [{ usage: reply.usage, startedAt: reply.createdAt, model: reply.model }] : [])
+
+export const recordRequestUsage = (
+  reply: AssistantMessage,
+  request: RequestUsage
+): AssistantMessage => ({
+  ...reply,
+  usage: request.usage,
+  requestUsage: [...requestUsageFrom(reply), request],
+})
 
 /**
  * 回复结束：未结束的思考块以当前时间收尾。
@@ -243,7 +256,7 @@ const isUsableReply = (message: Message): message is AssistantMessage =>
   (message.status === 'done' || message.status === 'stopped') &&
   message.stopReason !== 'refusal' &&
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
-  getReplyText(message) !== ''
+  message.blocks.some((block) => block.type === 'text' && block.text !== '')
 
 /** 有文件时用内容块数组：先文件后文本，文件按 Files API 的 file_id 引用 */
 const toUserParam = ({ content, files }: UserMessage): MessageParam => {
@@ -441,18 +454,35 @@ export const toToolResultsMessage = (results: ToolResultPart[]): MessageParam =>
   content: results.map(toToolResultParam),
 })
 
-/** 历史中会进入请求上下文的轮次：提问后紧跟可用回答的才保留 */
-export const getContextRounds = (history: Message[]): [UserMessage, AssistantMessage][] => {
-  const rounds: [UserMessage, AssistantMessage][] = []
-  for (let i = 0; i + 1 < history.length; i++) {
-    const [user, reply] = [history[i], history[i + 1]]
+export type HistoryRound = { start: number; user: UserMessage; reply: AssistantMessage }
+
+function* historyRounds(history: Message[]): Generator<HistoryRound> {
+  for (let start = 0; start + 1 < history.length; start++) {
+    const [user, reply] = [history[start], history[start + 1]]
     if (user.role === 'user' && isUsableReply(reply)) {
-      rounds.push([user, reply])
-      i++
+      yield { start, user, reply }
+      start++
     }
   }
-  return rounds
 }
+
+/** 补传还需要处理暂时没有 file_id 的历史提问。 */
+export const getContextRounds = (history: Message[]): [UserMessage, AssistantMessage][] =>
+  Array.from(historyRounds(history), ({ user, reply }) => [user, reply])
+
+/** 只有实际能构造出历史提问的轮次才会发送。 */
+export function* getRequestRounds(history: Message[]): Generator<HistoryRound> {
+  for (const round of historyRounds(history)) {
+    if (round.user.content || round.user.files.some((file) => file.serverId)) {
+      yield round
+    }
+  }
+}
+
+export const toHistoryRoundMessages = ({ user, reply }: HistoryRound): MessageParam[] => [
+  toUserParam(user),
+  ...toAssistantMessages(reply),
+]
 
 /**
  * 把会话转成请求的 messages：只保留「提问 + 有回答的回复」成对的轮次，最后接上本轮提问。
@@ -474,13 +504,9 @@ export const toRequestMessages = (
       previousReminder = reminder
     }
   }
-  for (const [user, reply] of getContextRounds(history)) {
-    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
-    if (!user.content && toFileBlocks(user.files).length === 0) {
-      continue
-    }
-    appendReminder(reply.latestReminder)
-    messages.push(toUserParam(user), ...toAssistantMessages(reply))
+  for (const round of getRequestRounds(history)) {
+    appendReminder(round.reply.latestReminder)
+    messages.push(...toHistoryRoundMessages(round))
   }
   appendReminder(latestReminder)
   messages.push(toUserParam(question))

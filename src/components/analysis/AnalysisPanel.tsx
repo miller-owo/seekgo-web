@@ -1,13 +1,7 @@
 import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
 import { usePresence } from '../../app/motion.js'
-import {
-  assistantModel,
-  buildSessionAnalysis,
-  formatCost,
-  type TokenSlice,
-} from '../../services/chat/analysis.js'
-import { getVisibleMessages } from '../../services/chat/branches.js'
+import { buildSessionAnalysis, formatCost, type TokenSlice } from '../../services/chat/analysis.js'
 import { formatTokens } from '../../services/chat/compression.js'
 import {
   clearSessionCompressions,
@@ -48,7 +42,7 @@ export const AnalysisPanel = () => {
   }
 
   const analysis = session ? buildSessionAnalysis(session, compressionEnabled) : null
-  const model = session ? assistantModel(getVisibleMessages(session)) : null
+  const model = analysis?.cost.last?.model
   const percent = analysis ? Math.min(100, Math.round(analysis.ratio * 100)) : 0
   const sliceTotal = analysis
     ? analysis.slices.reduce((total, slice) => total + slice.tokens, 0)
@@ -267,7 +261,10 @@ export const AnalysisPanel = () => {
                   <div className={styles.usageTotals}>
                     <span>{t('analysisSessionUsage')}</span>
                     <span>
-                      {t('analysisCostInput')} {formatTokens(analysis.usageTotals.input)}
+                      {t('analysisInputTokens')} {formatTokens(analysis.usageTotals.input)}
+                    </span>
+                    <span>
+                      {t('analysisCacheCreate')} {formatTokens(analysis.usageTotals.cacheWrite)}
                     </span>
                     <span>
                       {t('analysisCostCache')} {formatTokens(analysis.usageTotals.cacheRead)}
@@ -341,7 +338,8 @@ export const AnalysisPanel = () => {
                       {formatCost(analysis.cost.compression.summary)}
                     </span>
                   </div>
-                  {analysis.blocks.length > 0 ? (
+                  {analysis.cost.compression.requests > 0 ||
+                  analysis.cost.compression.summary > 0 ? (
                     <div className={styles.payback}>
                       <span>{t('analysisPayback')}</span>
                       <span
