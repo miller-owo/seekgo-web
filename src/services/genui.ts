@@ -1,3 +1,5 @@
+import type { EnhancedUiMode } from './settings.js'
+
 export const GENUI_LANGUAGE = 'dsh-ui'
 
 /** 与上游一致：容忍大小写和尾部标点，但不接管其他语言。 */
@@ -29,8 +31,17 @@ const GENUI_PROMPT = [
   'Use action only when a model follow-up is useful (e.g. a button with label and action). If the user sends [genui-action] followed by JSON with action and payload, respond to that interaction in context. Do not ask for passwords, API keys or other secrets. Use inline blocks; SeekGo does not support the DSH panel or render_ui tool.',
 ].join('\n')
 
-export function buildChatSystemPrompt(base: string, enhancedUi: boolean, compression?: string) {
-  return [base, enhancedUi ? GENUI_PROMPT : '', compression].filter(Boolean).join('\n\n')
+const GENUI_REQUIRED =
+  'Every reply must put all user-visible text inside valid DSH GenUI (`dsh-ui`) blocks, using `text` components with a `content` field for ordinary prose; this overrides the earlier guidance to use Markdown outside these blocks.'
+
+export function buildChatSystemPrompt(
+  base: string,
+  mode: EnhancedUiMode | false,
+  compression?: string
+) {
+  return [base, mode ? GENUI_PROMPT : '', mode === 'all' ? GENUI_REQUIRED : '', compression]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /** 在上游修复流式 JSON 前限制正文长度与嵌套深度。 */

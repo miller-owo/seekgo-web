@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import {
   IconDarkOutline16,
   IconDataOutline16,
@@ -25,6 +25,7 @@ import {
   isChineseBrowser,
   setContextCompression,
   setEnhancedUi,
+  setEnhancedUiMode,
   setLocale,
   setLocation,
   setReadLink,
@@ -321,13 +322,40 @@ const LocaleSetting = () => {
 const EnhancedUiSetting = () => {
   const t = useTranslate()
   const checked = useSettings((state) => state.enhancedUi)
+  const mode = useSettings((state) => state.enhancedUiMode)
+  const modeGroup = useId()
   const label = t('settingsEnhancedUi')
   return (
     <SettingCell
+      className={styles.enhancedUiCell}
       label={label}
       description={t('settingsEnhancedUiDescription')}
       status={null}
-      action={<Switch checked={checked} label={label} onChange={setEnhancedUi} />}
+      action={
+        <>
+          <Switch checked={checked} label={label} onChange={setEnhancedUi} />
+          {checked && (
+            <div
+              className={styles.enhancedUiModes}
+              role="radiogroup"
+              aria-label={t('settingsEnhancedUiMode')}
+            >
+              {(['auto', 'all'] as const).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name={modeGroup}
+                    value={value}
+                    checked={mode === value}
+                    onChange={() => setEnhancedUiMode(value)}
+                  />
+                  {t(value === 'auto' ? 'settingsEnhancedUiModeAuto' : 'settingsEnhancedUiModeAll')}
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      }
     />
   )
 }

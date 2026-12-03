@@ -7,6 +7,8 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
+export type EnhancedUiMode = 'auto' | 'all'
+
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、工具开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
@@ -24,6 +26,7 @@ type Settings = {
   /** 启用模型驱动的长上下文压缩（billion-context 功能级移植） */
   contextCompression: boolean
   enhancedUi: boolean
+  enhancedUiMode: EnhancedUiMode
   siderCollapsed: boolean
 }
 
@@ -39,6 +42,7 @@ const KEYS = {
   readLink: 'seekgo:read-link',
   contextCompression: 'seekgo:context-compression',
   enhancedUi: 'seekgo:enhanced-ui',
+  enhancedUiMode: 'seekgo:enhanced-ui-mode',
   siderCollapsed: 'seekgo:sider-collapsed',
 } as const
 
@@ -132,6 +136,7 @@ export const useSettings = create<Settings>(() => ({
   readLink: initialReadLink,
   contextCompression: read(KEYS.contextCompression) === 'true',
   enhancedUi: read(KEYS.enhancedUi) === 'true',
+  enhancedUiMode: read(KEYS.enhancedUiMode) === 'all' ? 'all' : 'auto',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 }))
 
@@ -189,6 +194,11 @@ export const setContextCompression = (contextCompression: boolean) => {
 export const setEnhancedUi = (enhancedUi: boolean) => {
   write(KEYS.enhancedUi, String(enhancedUi))
   useSettings.setState({ enhancedUi })
+}
+
+export const setEnhancedUiMode = (enhancedUiMode: EnhancedUiMode) => {
+  write(KEYS.enhancedUiMode, enhancedUiMode)
+  useSettings.setState({ enhancedUiMode })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

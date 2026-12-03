@@ -15,15 +15,20 @@ import type { Message, Session } from '../src/services/chat/types.js'
 
 const identity = '该助手为DeepSeek，由深度求索公司创造。'
 
-test('增强界面默认不更改请求说明，开启时与压缩摘要共存', () => {
+test('增强界面关闭时保持原说明，只有全部对话要求所有可见文本使用 GenUI', () => {
   assert.equal(buildChatSystemPrompt(identity, false), identity)
   assert.equal(buildChatSystemPrompt(identity, false, '摘要'), `${identity}\n\n摘要`)
-  const enabled = buildChatSystemPrompt(identity, true, '摘要')
-  assert.ok(enabled.startsWith(`${identity}\n\n`))
-  const example = enabled.match(/```dsh-ui\n([^\n]+)\n```/)?.[1]
+  const auto = buildChatSystemPrompt(identity, 'auto')
+  assert.ok(auto.startsWith(`${identity}\n\n`))
+  const example = auto.match(/```dsh-ui\n([^\n]+)\n```/)?.[1]
   assert.ok(example)
   assert.ok(JSON.parse(example).items.length > 0)
-  assert.ok(enabled.endsWith('\n\n摘要'))
+  assert.equal(buildChatSystemPrompt(identity, 'auto', '摘要'), `${auto}\n\n摘要`)
+
+  const all = buildChatSystemPrompt(identity, 'all', '摘要')
+  assert.ok(all.startsWith(`${auto}\n\n`))
+  assert.match(all.slice(auto.length), /must put all user-visible text inside valid DSH GenUI/)
+  assert.ok(all.endsWith('\n\n摘要'))
 })
 
 test('围栏预算支持流式正文和字符串里的标点，拒绝过深和过大的输入', () => {

@@ -189,6 +189,30 @@
   }
 }
 
+.enhancedUiCell {
+  flex-wrap: wrap;
+}
+
+.enhancedUiModes {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--ds-control-height-m);
+    cursor: pointer;
+  }
+
+  input {
+    margin: 0;
+    accent-color: var(--dsw-alias-brand-primary);
+  }
+}
+
 .locationCell {
   flex-wrap: wrap;
 }

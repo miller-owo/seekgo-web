@@ -182,6 +182,9 @@ export const en = {
   settingsEnhancedUi: 'Enhanced interface',
   settingsEnhancedUiDescription:
     'Let AI generate interactive charts, tables, and forms in new replies. Turning this off keeps existing interfaces.',
+  settingsEnhancedUiMode: 'Enhanced interface scope',
+  settingsEnhancedUiModeAuto: 'Auto',
+  settingsEnhancedUiModeAll: 'All chats',
   genuiActionDrafted: 'Added the action to the message box. Send it to share it with AI.',
   settingsTtsVoice: 'Read-aloud voice',
   settingsTtsVoiceStella: 'Stella (female)',

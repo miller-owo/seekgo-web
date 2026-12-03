@@ -175,6 +175,9 @@ export const zh = {
   settingsEnhancedUi: '增强版界面',
   settingsEnhancedUiDescription:
     '开启后，AI 可在新回复中生成交互式图表、表格和表单。关闭不影响已有界面。',
+  settingsEnhancedUiMode: '增强版界面使用范围',
+  settingsEnhancedUiModeAuto: '自动',
+  settingsEnhancedUiModeAll: '全部对话',
   genuiActionDrafted: '已将操作加入输入框，发送后交给 AI。',
   settingsTtsVoice: '朗读音色',
   settingsTtsVoiceStella: '海星（女声）',

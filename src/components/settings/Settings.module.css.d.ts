@@ -15,6 +15,8 @@ declare const styles: {
   readonly "importing": string;
   readonly "importProgress": string;
   readonly "importTrack": string;
+  readonly "enhancedUiCell": string;
+  readonly "enhancedUiModes": string;
   readonly "locationCell": string;
   readonly "locationSelectors": string;
   readonly "provinceSelect": string;

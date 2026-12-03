@@ -1207,12 +1207,16 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  * 服务端判定 file_id 失效时重新补传后重发，退避重试且次数有上限，超过则按原始报错收尾。
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
+  const { enhancedUi, enhancedUiMode } = useSettings.getState()
+  // 自动模式续写沿用原开关；全部对话也覆盖旧回复的续写。
+  const forceGenui = enhancedUi && enhancedUiMode === 'all'
+  const genuiMode = forceGenui ? 'all' : initial.genuiEnabled === true && 'auto'
   const controller = new AbortController()
   if (!getSession(sessionId)?.title) {
     titleRequests.add(controller)
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
-  let reply = initial
+  let reply = forceGenui && !initial.genuiEnabled ? { ...initial, genuiEnabled: true } : initial
   let frame = 0
   const flush = () => {
     cancelAnimationFrame(frame)
@@ -1244,7 +1248,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           : undefined
         const system = buildChatSystemPrompt(
           SYSTEM_PROMPT,
-          initial.genuiEnabled === true,
+          genuiMode,
           compression && buildCompressionSystemPrompt(compression.blocks)
         )
         let messages = toRequestMessages(
