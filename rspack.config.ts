@@ -27,6 +27,15 @@ const standaloneName = 'standalone-runtime'
 const standaloneOutput = path.join(root, 'build', 'genui-standalone')
 const genuiAssets = ['echarts-core', 'echarts-full', 'icons', 'maplibre', 'mermaid', 'three']
 
+/**
+ * 关掉 `rspack serve` 自动注入的进度条。
+ * CLI 给每个编译器各塞一个 ProgressPlugin，默认画成 `● ━━━ (75%) optimize graph` 这样的动态条；
+ * 本项目有两个编译器就是两条，而 dev-middleware 打日志只顾换行，会和进度条的游标互相踩，
+ * 终端里就留下停在 75% 的残影（`optimize chunks` 是 75.92%，`optimize graph` 已是 77.24%）。
+ * 构建只要几百毫秒，这里用一个空 handler 顶掉默认注入，终端只留 compiled successfully。
+ */
+const quietProgress = () => new rspack.ProgressPlugin(() => {})
+
 const cssLoader = {
   loader: 'builtin:lightningcss-loader',
   options: { targets },
@@ -101,6 +110,7 @@ const createStandaloneConfig = (): Configuration => {
       rules: [...cssRules, scriptRule(false), { test: /\.(woff2?|ttf)$/, type: 'asset/inline' }],
     },
     plugins: [
+      quietProgress(),
       new rspack.NormalModuleReplacementPlugin(/[\\/]asset-loader\.ts$/, (data) => {
         if (path.resolve(data.context, data.request) === path.join(client, 'asset-loader.ts')) {
           data.request = path.join(client, 'standalone/asset-loader.ts')
@@ -156,6 +166,7 @@ const createAppConfig = ({
     ],
   },
   plugins: [
+    quietProgress(),
     // 经典 defer 脚本支持 file:// 页面的资源加载
     new rspack.HtmlRspackPlugin({
       template: './src/index.html',
