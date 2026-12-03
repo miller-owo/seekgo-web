@@ -1,5 +1,10 @@
 .fence {
+  /* 上游组件直接用这些变量为 SVG、Canvas 和浮层取色。 */
+  --dsw-alias-bg-layer-1: var(--dsw-alias-bg-layer-2);
   --dsw-alias-state-business-primary: var(--dsw-alias-brand-text);
+  --dsw-static-deepseek-300: var(--dsw-static-blue-300);
+  --dsw-static-deepseek-400: var(--dsw-static-blue-400);
+  --dsw-static-deepseek-450: var(--dsw-static-blue-500);
 
   min-width: 0;
   margin: 16px 0;

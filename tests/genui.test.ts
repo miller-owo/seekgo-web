@@ -4,7 +4,11 @@ import {
   appendGenuiAction,
   buildChatSystemPrompt,
   isBoundedGenuiSource,
+  isGenuiFenceLanguage,
+  isSameGenuiFenceDuringContinuation,
 } from '../src/services/genui.js'
+import { clearGenuiStates, loadGenuiState, saveGenuiState } from '../src/services/genuiState.js'
+import { toMdAst } from '../src/services/markdown/parse.js'
 import { readSessionFile } from '../src/services/chat/history/schema.js'
 import { toLocalSession } from '../src/services/chat/history/toLocal.js'
 import type { Message, Session } from '../src/services/chat/types.js'
@@ -28,6 +32,91 @@ test('围栏预算支持流式正文和字符串里的标点，拒绝过深和�
   assert.equal(isBoundedGenuiSource('['.repeat(65)), false)
   assert.equal(isBoundedGenuiSource(`["${'x'.repeat(128 * 1024)}"]`), false)
   assert.equal(isBoundedGenuiSource('不是 JSON'), false)
+})
+
+test('围栏标签容忍大小写和尾部标点，但不接管其他语言', () => {
+  for (const language of ['dsh-ui', ' DSH-UI ', 'dsh-ui>', 'Dsh-Ui】', 'dsh-ui;']) {
+    assert.equal(isGenuiFenceLanguage(language), true, language)
+  }
+  for (const language of [null, 'json', 'dshui', 'dsh-ui-demo', 'dsh-ui-extra>']) {
+    assert.equal(isGenuiFenceLanguage(language), false, String(language))
+  }
+})
+
+test('续写正文不改变已闭合围栏的源码和位置，未闭合的围栏仍可追加', () => {
+  const parse = (source: string) => toMdAst(source, { sources: undefined, disableLink: false })
+  const form = '前文\n\n```DSH-UI>\n{"items":[{"type":"input","id":"name"}]}\n```'
+  const original = parse(form).children[1]
+  const continued = parse(`${form}\n\n续写正文\n\n\`\`\`dsh-ui\n{}`).children
+  assert.equal(original.type, 'code')
+  assert.equal(original.data?.genuiFenceClosed, true)
+  assert.deepEqual(continued[1], original)
+  const unfinished = continued.at(-1)
+  assert.ok(unfinished?.type === 'code')
+  assert.notEqual(unfinished.data?.genuiFenceClosed, true)
+
+  const quoted = parse('> ~~~~dsh-ui\r\n> {}\r\n> ~~~~').children[0]
+  assert.equal(quoted.type, 'blockquote')
+  const nested = quoted.children[0]
+  assert.equal(nested.type, 'code')
+  assert.equal(nested.data?.genuiFenceClosed, true)
+  for (const source of [
+    '```dsh-ui\n{}\n``',
+    '```dsh-ui\n{}\n```extra',
+    '```js\nconst n = 1\n```',
+  ]) {
+    const node = parse(source).children[0]
+    assert.equal(node.type, 'code')
+    assert.notEqual(node.data?.genuiFenceClosed, true)
+  }
+})
+
+test('围栏补齐闭合标记时保持原表单，追加新内容时不复用', () => {
+  const body = '{"items":[{"type":"input","id":"name"}]}'
+  for (const suffix of ['', '\n', '\n`', '\r\n~~', '\n  ``  ']) {
+    assert.equal(isSameGenuiFenceDuringContinuation(body, body + suffix), true, suffix)
+  }
+  for (const updated of [body + '\n新正文', body + '`', body.replace('name', 'other')]) {
+    assert.equal(isSameGenuiFenceDuringContinuation(body, updated), false, updated)
+  }
+})
+
+test('单条删除只清理该会话的表单数据，全部删除移除旧版和当前本机记录', (t) => {
+  const values = new Map<string, string>()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  })
+  t.after(() => {
+    if (original) {
+      Object.defineProperty(globalThis, 'localStorage', original)
+    } else {
+      Reflect.deleteProperty(globalThis, 'localStorage')
+    }
+  })
+  const oldKey = 'f:chat:1-text-0:0:abc'
+  const otherKey = 'f:chat:other:2-text-0:0:def'
+  values.set(
+    'dsh.genui.interaction',
+    JSON.stringify({
+      order: [oldKey],
+      blocks: { [oldKey]: { fields: { note: '旧版仍可读取' } } },
+    })
+  )
+  assert.deepEqual(loadGenuiState(oldKey), { fields: { note: '旧版仍可读取' } })
+  saveGenuiState(otherKey, { fields: { note: '' }, locked: true })
+  clearGenuiStates('chat')
+  assert.equal(loadGenuiState(oldKey), undefined)
+  assert.deepEqual(loadGenuiState(otherKey), { fields: { note: '' }, locked: true })
+  assert.equal(values.has('dsh.genui.interaction'), true)
+  clearGenuiStates()
+  assert.equal(values.has('dsh.genui.interaction'), false)
+  assert.equal(loadGenuiState(otherKey), undefined)
 })
 
 test('GenUI 动作在同一条草稿中保留原文，并将字段值封装为 JSON', () => {

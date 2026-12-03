@@ -1,5 +1,5 @@
 import { Component, createContext, lazy, memo, Suspense, useContext, type ReactNode } from 'react'
-import { GENUI_LANGUAGE, isBoundedGenuiSource } from '../../services/genui.js'
+import { isBoundedGenuiSource } from '../../services/genui.js'
 import { CodeBlock } from './CodeBlock.js'
 
 export type GenuiReplyScope = {
@@ -27,15 +27,17 @@ class FenceBoundary extends Component<{ children: ReactNode; fallback: ReactNode
 
 export const GenuiFence = memo(function GenuiFence({
   code,
+  language,
   offset,
   loading,
 }: {
   code: string
+  language: string
   offset: number
   loading: boolean
 }) {
   const scope = useContext(GenuiReplyContext)
-  const fallback = <CodeBlock code={code} infostring={GENUI_LANGUAGE} loading={loading} />
+  const fallback = <CodeBlock code={code} infostring={language} loading={loading} />
   if (!scope || !isBoundedGenuiSource(code)) {
     return fallback
   }

@@ -1,11 +1,31 @@
 import type { Node as MdAstNode, Nodes, Parent, RootContent, Root, Text } from 'mdast'
 import { findAndReplace } from 'mdast-util-find-and-replace'
-import { fromMarkdown } from 'mdast-util-from-markdown'
+import { fromMarkdown, type Extension } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { mathFromMarkdown } from 'mdast-util-math'
 import { gfm } from 'micromark-extension-gfm'
 import { math } from 'micromark-extension-llm-math'
 import type { Source } from '../chat/view.js'
+import { isGenuiFenceLanguage } from '../genui.js'
+
+declare module 'mdast' {
+  interface CodeData {
+    genuiFenceClosed?: boolean
+  }
+}
+
+/** mdast 的 code 节点也包含未闭合围栏；由解析器的闭合标记区分。 */
+const genuiFenceExtension: Extension = {
+  enter: {
+    codeFencedFence() {
+      const stack = this.stack
+      const code = stack.at(-1)?.type === 'code' ? stack.at(-1) : stack.at(-2)
+      if (code?.type === 'code' && isGenuiFenceLanguage(code.lang)) {
+        ;(code.data ??= {}).genuiFenceClosed = true
+      }
+    },
+  },
+}
 
 /** 正文里的 [citation:N]，已换成对应来源 */
 export interface CitationNode extends MdAstNode {
@@ -41,7 +61,7 @@ export function toMdAst(
       { ...gfm(), disable: { null: ['codeIndented'] } },
       math({ singleDollarTextMath: true }),
     ],
-    mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown()],
+    mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), genuiFenceExtension],
   })
   if (sources) {
     const sourcesByIndex = new Map(sources.map((source) => [source.index, source]))

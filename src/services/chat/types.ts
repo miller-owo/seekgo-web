@@ -102,7 +102,7 @@ export type ReplyBlock =
 
 /**
  * pending：已发出请求，还没收到事件；streaming：正在接收；
- * done：收到 message_stop；stopped：用户停止或页面关闭；error：请求或流出错
+ * done：收到结束信号；stopped：用户停止或页面关闭；error：请求或流出错
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 

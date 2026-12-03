@@ -1,5 +1,24 @@
 export const GENUI_LANGUAGE = 'dsh-ui'
 
+/** 与上游一致：容忍大小写和尾部标点，但不接管其他语言。 */
+export function isGenuiFenceLanguage(language: string | null | undefined) {
+  return (
+    language
+      ?.trim()
+      .replace(/[>`"'.,;:)\]】」』]+$/, '')
+      .trimEnd()
+      .toLowerCase() === GENUI_LANGUAGE
+  )
+}
+
+/** 续写可能逐字补上闭合定界符；暂时被解析进正文的标记不算表单内容变更。 */
+export function isSameGenuiFenceDuringContinuation(previous: string, current: string) {
+  return (
+    current.startsWith(previous) &&
+    /^\s*(?:[\r\n][ \t]*(?:`+|~+)[ \t]*)?$/.test(current.slice(previous.length))
+  )
+}
+
 const GENUI_PROMPT = [
   'The user enabled SeekGo’s enhanced interface. Use ordinary Markdown for ordinary prose. When interactive UI helps (comparisons, numeric trends, quizzes, or forms), use a fenced dsh-ui block containing valid JSON, interleaved with short Markdown as needed.',
   'Use an object with optional title and an items array. Use the user’s language for visible labels. For example:',

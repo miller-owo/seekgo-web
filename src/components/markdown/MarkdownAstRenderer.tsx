@@ -10,7 +10,7 @@ import type {
 } from 'mdast'
 import { CitationLink } from '../search/CitationLink.js'
 import { CodeBlock } from './CodeBlock.js'
-import { GENUI_LANGUAGE } from '../../services/genui.js'
+import { isGenuiFenceLanguage } from '../../services/genui.js'
 import { GenuiFence, GenuiReplyContext, type GenuiReplyScope } from './GenuiFence.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
@@ -193,22 +193,22 @@ const MarkdownBlockContentOrDefinitionContent = memo(
               <MarkdownPhrasingContent nodes={node.children} />
             </p>
           )
-        case 'code':
-          return node.lang === GENUI_LANGUAGE ? (
-            <GenuiFence
-              key={index}
-              code={node.value}
-              loading={loading}
-              offset={node.position?.start.offset ?? index}
-            />
-          ) : (
-            <CodeBlock
-              key={index}
-              code={node.value}
-              infostring={node.lang || 'text'}
-              loading={loading}
-            />
-          )
+        case 'code': {
+          const language = node.lang || 'text'
+          if (isGenuiFenceLanguage(language)) {
+            const offset = node.position?.start.offset ?? index
+            return (
+              <GenuiFence
+                key={`genui:${offset}`}
+                code={node.value}
+                language={language}
+                loading={loading && node.data?.genuiFenceClosed !== true}
+                offset={offset}
+              />
+            )
+          }
+          return <CodeBlock key={index} code={node.value} infostring={language} loading={loading} />
+        }
         case 'table':
           return <Table node={node} key={index} />
         case 'list':

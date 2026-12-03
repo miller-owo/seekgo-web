@@ -7,7 +7,7 @@ settings:
 packageExtensionsChecksum: sha256-LNh8xSXiDiMhjuO03B8pyLPkRj9mRBtJRxQy3+AB6l0=
 
 patchedDependencies:
-  '@changfenhuang/dsh-genui@0.17.0': fd6824001390f5907298b7d235a484c8addb7a390184ef3535dff6ea1a1c0b62
+  '@changfenhuang/dsh-genui@0.17.0': dbce0c14d33d267aa725a255077ca86e852a94dadac291c196731ccf8cd68a83
 
 importers:
 
@@ -15,7 +15,7 @@ importers:
     dependencies:
       '@changfenhuang/dsh-genui':
         specifier: 0.17.0
-        version: 0.17.0(patch_hash=fd6824001390f5907298b7d235a484c8addb7a390184ef3535dff6ea1a1c0b62)(react@18.3.1)
+        version: 0.17.0(patch_hash=dbce0c14d33d267aa725a255077ca86e852a94dadac291c196731ccf8cd68a83)(react@18.3.1)
       '@floating-ui/react':
         specifier: 0.27.20
         version: 0.27.20(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1514,7 +1514,7 @@ snapshots:
 
   '@braintree/sanitize-url@7.1.2': {}
 
-  '@changfenhuang/dsh-genui@0.17.0(patch_hash=fd6824001390f5907298b7d235a484c8addb7a390184ef3535dff6ea1a1c0b62)(react@18.3.1)':
+  '@changfenhuang/dsh-genui@0.17.0(patch_hash=dbce0c14d33d267aa725a255077ca86e852a94dadac291c196731ccf8cd68a83)(react@18.3.1)':
     dependencies:
       katex: 0.16.47
       mdast-util-from-markdown: 2.0.3

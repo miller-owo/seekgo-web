@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
-import { rspack, type Configuration } from '@rspack/core'
+import { rspack, type Compiler, type Configuration } from '@rspack/core'
 
 const dev = process.env.NODE_ENV !== 'production'
 const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
@@ -21,20 +21,95 @@ const genuiPackage = require.resolve('@changfenhuang/dsh-genui/package.json')
 const { version: genuiVersion } = JSON.parse(readFileSync(genuiPackage, 'utf8')) as {
   version: string
 }
+const genuiRoot = path.dirname(genuiPackage)
 const genuiAssetDir = `static/genui/${genuiVersion}/`
-const genuiAssets = [
-  'echarts-core',
-  'echarts-full',
-  'icons',
-  'maplibre',
-  'mermaid',
-  'three',
-  'standalone-runtime',
-]
+const standaloneName = 'standalone-runtime'
+const standaloneOutput = path.join(root, 'build', 'genui-standalone')
+const genuiAssets = ['echarts-core', 'echarts-full', 'icons', 'maplibre', 'mermaid', 'three']
 
 const cssLoader = {
   loader: 'builtin:lightningcss-loader',
   options: { targets },
+}
+const cssRules = [
+  { test: /\.module\.css$/, type: 'css/module', use: [cssLoader] },
+  { test: /\.css$/, exclude: /\.module\.css$/, type: 'css', use: [cssLoader] },
+]
+const cssModules = {
+  parser: { 'css/module': { namedExports: false } },
+  generator: { 'css/module': { localIdentName: '[local]-[hash:6]' } },
+}
+const scriptRule = (development: boolean) => ({
+  test: /\.(j|t)sx?$/,
+  exclude: (file: string) =>
+    /[\\/]node_modules[\\/]/.test(file) &&
+    !/[\\/]@changfenhuang[\\/]dsh-genui[\\/]src[\\/]/.test(file),
+  loader: 'builtin:swc-loader',
+  options: {
+    jsc: {
+      parser: { syntax: 'typescript', tsx: true },
+      transform: { react: { runtime: 'automatic', development } },
+      externalHelpers: true,
+    },
+    env: { targets },
+  },
+  type: 'javascript/auto',
+})
+
+/** 独立 HTML 只携带这一个运行时脚本，样式和字体不能依赖宿主。 */
+const inlineStandaloneCss = {
+  apply(compiler: Compiler) {
+    compiler.hooks.thisCompilation.tap('InlineGenuiStandaloneCss', (compilation) => {
+      compilation.hooks.processAssets.tap(
+        {
+          name: 'InlineGenuiStandaloneCss',
+          stage: rspack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_INLINE,
+        },
+        () => {
+          const css = compilation.getAsset(`${standaloneName}.css`)
+          const js = compilation.getAsset(`${standaloneName}.js`)
+          if (!css || !js) {
+            throw new Error('Missing standalone GenUI script or stylesheet')
+          }
+          const style = `;(()=>{const style=document.createElement('style');style.textContent=${JSON.stringify(css.source.source().toString())};document.head.append(style)})();`
+          compilation.updateAsset(js.name, new rspack.sources.ConcatSource(js.source, style))
+          compilation.deleteAsset(css.name)
+        }
+      )
+    })
+  },
+}
+
+const createStandaloneConfig = (): Configuration => {
+  const client = path.join(genuiRoot, 'src/client')
+  const katexStyles = createRequire(genuiPackage).resolve('katex/dist/katex.min.css')
+  return {
+    name: 'genui-standalone',
+    mode: dev ? 'development' : 'production',
+    devServer: false,
+    devtool: false,
+    entry: { [standaloneName]: [path.join(client, 'standalone/runtime.tsx'), katexStyles] },
+    output: {
+      path: standaloneOutput,
+      filename: '[name].js',
+      cssFilename: '[name].css',
+      asyncChunks: false,
+    },
+    optimization: { minimize: true, nodeEnv: 'production' },
+    module: {
+      ...cssModules,
+      rules: [...cssRules, scriptRule(false), { test: /\.(woff2?|ttf)$/, type: 'asset/inline' }],
+    },
+    plugins: [
+      new rspack.NormalModuleReplacementPlugin(/[\\/]asset-loader\.ts$/, (data) => {
+        if (path.resolve(data.context, data.request) === path.join(client, 'asset-loader.ts')) {
+          data.request = path.join(client, 'standalone/asset-loader.ts')
+        }
+      }),
+      inlineStandaloneCss,
+    ],
+    performance: { hints: false },
+  }
 }
 
 type ConfigOptions = {
@@ -44,11 +119,12 @@ type ConfigOptions = {
   devServer?: Configuration['devServer']
 }
 
-/** 创建构建配置，支持自定义 API 地址和开发服务器选项 */
-export const createConfig = ({
+const createAppConfig = ({
   apiOrigin = 'https://api.deepseek.com',
   devServer,
-}: ConfigOptions = {}): Configuration => ({
+}: ConfigOptions): Configuration => ({
+  name: 'seekgo',
+  dependencies: ['genui-standalone'],
   mode: dev ? 'development' : 'production',
   entry: './src/main.tsx',
   output: {
@@ -71,28 +147,10 @@ export const createConfig = ({
     extensionAlias: { '.js': ['.ts', '.tsx', '.js'] },
   },
   module: {
-    // CSS Modules 使用默认导出：`import styles from './x.module.css'`
-    parser: { 'css/module': { namedExports: false } },
-    generator: { 'css/module': { localIdentName: '[local]-[hash:6]' } },
+    ...cssModules,
     rules: [
-      { test: /\.module\.css$/, type: 'css/module', use: [cssLoader] },
-      { test: /\.css$/, exclude: /\.module\.css$/, type: 'css', use: [cssLoader] },
-      {
-        test: /\.(j|t)sx?$/,
-        exclude: (file) =>
-          /[\\/]node_modules[\\/]/.test(file) &&
-          !/[\\/]@changfenhuang[\\/]dsh-genui[\\/]src[\\/]/.test(file),
-        loader: 'builtin:swc-loader',
-        options: {
-          jsc: {
-            parser: { syntax: 'typescript', tsx: true },
-            transform: { react: { runtime: 'automatic', development: dev } },
-            externalHelpers: true,
-          },
-          env: { targets },
-        },
-        type: 'javascript/auto',
-      },
+      ...cssRules,
+      scriptRule(dev),
       { test: /\.(woff2?|ttf)$/, type: 'asset/resource' },
       { test: /\.(png|jpe?g|webp|gif|svg)$/, type: 'asset/resource' },
     ],
@@ -119,7 +177,13 @@ export const createConfig = ({
           info: { minimized: true },
         })),
         {
-          from: path.join(path.dirname(genuiPackage), 'THIRD_PARTY_NOTICES.md'),
+          from: path.join(standaloneOutput, `${standaloneName}.js`),
+          to: `${genuiAssetDir}${standaloneName}.js`,
+          toType: 'file',
+          info: { minimized: true },
+        },
+        {
+          from: path.join(genuiRoot, 'THIRD_PARTY_NOTICES.md'),
           to: 'licenses/dsh-genui-THIRD-PARTY.md',
           toType: 'file',
         },
@@ -130,8 +194,14 @@ export const createConfig = ({
     }),
   ],
   performance: { hints: false },
-  devServer: { port, host, open: openBrowser, ...devServer },
+  devServer: devServer === false ? false : { port, host, open: openBrowser, ...devServer },
 })
+
+/** 构建站点与独立 HTML 的渲染器，支持自定义 API 地址和开发服务器选项。 */
+export const createConfig = (options: ConfigOptions = {}): Configuration[] => [
+  createAppConfig(options),
+  createStandaloneConfig(),
+]
 
 // eslint-disable-next-line import/no-default-export
 export default defineConfig(createConfig())

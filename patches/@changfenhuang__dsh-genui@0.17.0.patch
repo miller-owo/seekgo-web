@@ -35,6 +35,264 @@ index 6472166d0fcc103d195f463360aee82186dfeb92..20001b212db20afcc172b99c2c144ca6
      "./assets/mermaid": "./src/client/asset-mermaid.ts",
      "./assets/three": "./src/client/asset-three.ts",
      "./assets/echarts-core": "./src/client/asset-echarts-core.ts",
+diff --git a/src/client/EChartNode.tsx b/src/client/EChartNode.tsx
+--- a/src/client/EChartNode.tsx
++++ b/src/client/EChartNode.tsx
+@@ -16,7 +16,7 @@
+ import css from './GenuiBlock.module.css'
+ import { createChart as lazyCreateChart, type EChartsInstance } from './echarts-lazy.ts'
+ import { echartEngineFor } from './echarts-engine.ts'
+-import { CHART_COLORS } from './blocks/charts.tsx'
++import { alignChartSeries, CHART_COLORS } from './blocks/charts.tsx'
+ import type { GenuiEChart } from './spec.ts'
+ import { useT } from './i18n/index.ts'
+
+@@ -99,6 +99,11 @@
+   const independentMarks = ['wordCloud', 'pie', 'gauge', 'funnel', 'treemap'].includes(node.preset ?? '')
+   const data = (node.data ?? []).filter(d => !independentMarks || typeof d.value === 'number' && Number.isFinite(d.value))
+   const series = node.series
++  const cartesian = () => {
++    const entries = series?.length ? series : [{ label: '', data }]
++    const axis = data.length > 0 ? data : entries.find(entry => entry.data.length > 0)?.data
++    return { entries, ...alignChartSeries(entries, axis) }
++  }
+
+   // Shared tooltip base: renderMode 'richText' prevents ECharts from writing
+   // tooltip content via innerHTML — labels/formatters are model output and
+@@ -164,35 +169,37 @@
+       }
+     }
+     case 'area': {
++      const { entries, labels, values } = cartesian()
+       return {
+         ...base,
+         tooltip: tt({ trigger: 'axis' }),
+-        xAxis: { type: 'category', data: data.map(d => d.label), axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
++        xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
+         yAxis: { type: 'value', axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
+-        series: (series ?? [{ label: '', data }]).map((s, i) => ({
++        series: entries.map((s, i) => ({
+           name: s.label,
+           type: 'line',
+           smooth: true,
+           areaStyle: { opacity: 0.15 },
+-          data: s.data.map(d => d.value),
++          data: values[i],
+           ...optItemStyleColor(s.color, i, series),
+         })),
+         legend: series !== undefined ? { bottom: 0, textStyle: { color: t.labelTertiary, fontSize: t.fontData } } : undefined,
+       }
+     }
+     case 'line': {
++      const { entries, labels, values } = cartesian()
+       return {
+         ...base,
+         tooltip: tt({ trigger: 'axis' }),
+-        xAxis: { type: 'category', data: data.map(d => d.label), axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
++        xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
+         yAxis: { type: 'value', axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
+-        series: (series ?? [{ label: '', data }]).map((s, i) => ({
++        series: entries.map((s, i) => ({
+           name: s.label,
+           type: 'line',
+           smooth: true,
+           showSymbol: true,
+           symbolSize: 6,
+-          data: s.data.map(d => d.value),
++          data: values[i],
+           ...optItemStyleColor(s.color, i, series),
+         })),
+         legend: series !== undefined ? { bottom: 0, textStyle: { color: t.labelTertiary, fontSize: t.fontData } } : undefined,
+@@ -361,6 +368,7 @@
+     }
+     case 'bigline': {
+       // Long series: symbols off, area wash, inside + slider zoom.
++      const { entries, labels, values } = cartesian()
+       return {
+         ...base,
+         tooltip: tt({ trigger: 'axis' }),
+@@ -369,15 +377,15 @@
+           { type: 'inside', start: 0, end: 45 },
+           { type: 'slider', height: 16, bottom: 8, borderColor: t.border, textStyle: { color: t.labelTertiary, fontSize: t.fontData } },
+         ],
+-        xAxis: { type: 'category', boundaryGap: false, data: data.map(d => d.label), axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, axisLine: { lineStyle: { color: t.border } } },
++        xAxis: { type: 'category', boundaryGap: false, data: labels, axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, axisLine: { lineStyle: { color: t.border } } },
+         yAxis: { type: 'value', axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
+-        series: (series ?? [{ label: '', data }]).map((s2, i) => ({
++        series: entries.map((s2, i) => ({
+           name: s2.label,
+           type: 'line',
+           smooth: true,
+           showSymbol: false,
+           areaStyle: { opacity: 0.12 },
+-          data: s2.data.map(d => d.value),
++          data: values[i],
+           ...optItemStyleColor(s2.color, i, series),
+         })),
+         legend: series !== undefined ? { bottom: 26, textStyle: { color: t.labelTertiary, fontSize: t.fontData } } : undefined,
+@@ -385,17 +393,18 @@
+     }
+     default: {
+       // 'bar' or unspecified
++      const { entries, labels, values } = cartesian()
+       return {
+         ...base,
+         tooltip: tt({ trigger: 'axis', axisPointer: { type: 'shadow' } }),
+-        xAxis: { type: 'category', data: data.map(d => d.label), axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
++        xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData } },
+         yAxis: { type: 'value', axisLine: { lineStyle: { color: t.border } }, axisLabel: { color: t.labelTertiary, fontSize: t.fontData }, splitLine: { lineStyle: { color: t.border, opacity: 0.5 } } },
+-        series: (series ?? [{ label: '', data }]).map(s => ({
++        series: entries.map((s, i) => ({
+           name: s.label,
+           type: 'bar',
+           barMaxWidth: 40,
+           itemStyle: { borderRadius: [4, 4, 2, 2], ...(s.color !== undefined ? { color: s.color } : {}) },
+-          data: s.data.map(d => d.value),
++          data: values[i],
+         })),
+         legend: series !== undefined ? { bottom: 0, textStyle: { color: t.labelTertiary, fontSize: t.fontData } } : undefined,
+       }
+@@ -430,6 +439,12 @@
+ }
+
+ export function EChartNode({ node }: { node: GenuiEChart }) {
++  const engine = echartEngineFor(node) === 'echarts-full' ? 'full' : 'core'
++  // 流式规格可能从预设变成完整 option；旧引擎和新引擎不能共用 DOM。
++  return <EChartCanvas key={engine} node={node} engine={engine} />
++}
++
++function EChartCanvas({ node, engine }: { node: GenuiEChart; engine: 'core' | 'full' }) {
+   const t = useT()
+   const ref = useRef<HTMLDivElement | null>(null)
+   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+@@ -443,7 +458,6 @@
+     // Full `option` wins over preset shorthand.
+     const option = node.option ?? presetOption(node, el)
+
+-    const engine = echartEngineFor(node) === 'echarts-full' ? 'full' : 'core'
+     void lazyCreateChart(el, option, { height: node.height ?? 300 }, engine).then((inst) => {
+       if (!alive) {
+         inst.dispose()
+@@ -487,13 +501,22 @@
+     instanceRef.current.setOption(option, true)
+     if (node.option !== undefined) return
+     let contentFontSize = getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size').trim()
+-    const observer = new MutationObserver(() => {
++    const observer = new MutationObserver(records => {
++      const themeChanged = records.some(record => record.attributeName === 'data-ds-dark-theme')
+       const nextContentFontSize = getComputedStyle(document.body).getPropertyValue('--dsh-content-font-size').trim()
+-      if (nextContentFontSize === contentFontSize) return
++      if (!themeChanged && nextContentFontSize === contentFontSize) return
+       contentFontSize = nextContentFontSize
+-      if (instanceRef.current !== null) instanceRef.current.setOption(fontSizeOption(presetOption(node, ref.current)))
++      if (instanceRef.current === null) return
++      const nextOption = presetOption(node, ref.current)
++      if (themeChanged) {
++        // 仅更新主题；bigline 的初始缩放参数不能覆盖用户已选的范围。
++        const { dataZoom, ...appearance } = nextOption
++        instanceRef.current.setOption({ ...appearance, ...fontSizeOption({ dataZoom }) })
++      } else {
++        instanceRef.current.setOption(fontSizeOption(nextOption))
++      }
+     })
+-    observer.observe(document.body, { attributes: true, attributeFilter: ['style'] })
++    observer.observe(document.body, { attributes: true, attributeFilter: ['style', 'data-ds-dark-theme'] })
+     return () => observer.disconnect()
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [node, status])
+diff --git a/src/client/blocks/charts.tsx b/src/client/blocks/charts.tsx
+--- a/src/client/blocks/charts.tsx
++++ b/src/client/blocks/charts.tsx
+@@ -656,17 +656,18 @@
+   return { ...chart, data, series }
+ }
+
+-/** 按类别名称和同名类别出现次数合并多条系列，保留每条系列独有的数据点。 */
+-function alignChartSeries(series: Array<{ data: GenuiChart['data'] }>): { labels: string[]; values: Array<Array<number | null>> } {
+-  const maxCategories = Math.min(series.length, GENUI_LIMITS.maxPlotSeries) * GENUI_LIMITS.maxChartPoints
+-  const categoryKeys: string[] = []
++/** 按类别及其出现次数对齐；显式横轴与每条系列独有的类别都保留。 */
++export function alignChartSeries(
++  series: Array<{ data: GenuiChart['data'] }>,
++  axisData: GenuiChart['data'] = [],
++): { labels: string[]; values: Array<Array<number | null>> } {
++  const maxCategories = (Math.min(series.length, GENUI_LIMITS.maxPlotSeries) + Number(axisData.length > 0)) * GENUI_LIMITS.maxChartPoints
+   const labelsByKey = new Map<string, string>()
+-  const keysBySeries: string[][] = []
+-  const valuesBySeries = series.map(entry => {
++  const keyedData = (data: GenuiChart['data']) => {
+     const occurrences = new Map<string, number>()
+     const values = new Map<string, number | null>()
+     const keys: string[] = []
+-    for (const datum of entry.data.slice(0, GENUI_LIMITS.maxChartPoints)) {
++    for (const datum of data.slice(0, GENUI_LIMITS.maxChartPoints)) {
+       const occurrence = occurrences.get(datum.label) ?? 0
+       occurrences.set(datum.label, occurrence + 1)
+       const key = `${datum.label}\u0000${occurrence}`
+@@ -674,13 +675,18 @@
+       keys.push(key)
+       values.set(key, typeof datum.value === 'number' ? datum.value : null)
+     }
+-    keysBySeries.push(keys)
+-    return values
+-  })
+-  for (const keys of keysBySeries) {
++    return { keys, values }
++  }
++  const categoryKeys = keyedData(axisData).keys
++  const valuesBySeries = series.map(entry => keyedData(entry.data))
++  for (const { keys } of valuesBySeries) {
+     for (let index = 0; index < keys.length; index++) {
+       const key = keys[index]!
+       if (categoryKeys.includes(key) || categoryKeys.length >= maxCategories) continue
++      if (axisData.length > 0) {
++        categoryKeys.push(key)
++        continue
++      }
+       const nextIndex = keys.slice(index + 1).map(nextKey => categoryKeys.indexOf(nextKey)).find(position => position >= 0)
+       if (nextIndex !== undefined) {
+         categoryKeys.splice(nextIndex, 0, key)
+@@ -693,7 +699,7 @@
+   }
+   return {
+     labels: categoryKeys.map(key => labelsByKey.get(key)!),
+-    values: valuesBySeries.map(values => categoryKeys.map(key => values.get(key) ?? null)),
++    values: valuesBySeries.map(({ values }) => categoryKeys.map(key => values.get(key) ?? null)),
+   }
+ }
+
+diff --git a/src/client/GenuiBlock.module.css b/src/client/GenuiBlock.module.css
+--- a/src/client/GenuiBlock.module.css
++++ b/src/client/GenuiBlock.module.css
+@@ -1141,8 +1141,19 @@
+ }
+
+ .tabs { display: flex; flex-direction: column; gap: var(--dsl-g-gap-md); }
+-.tabBar { display: flex; gap: 2px; border-bottom: 1px solid var(--dsl-g-border); }
++.tabBar {
++  display: flex;
++  gap: 2px;
++  max-width: 100%;
++  overflow-x: auto;
++  overscroll-behavior-x: contain;
++  border-bottom: 1px solid var(--dsl-g-border);
++}
+ .tab {
++  flex: 0 0 auto;
++  box-sizing: border-box;
++  max-width: 100%;
++  overflow-wrap: anywhere;
+   background: transparent;
+   border: none;
+   /* Inactive tabs were tertiary (barely readable); secondary + a hover wash
+@@ -1154,7 +1165,6 @@
+   padding: 8px 14px;
+   border-bottom: 2px solid transparent;
+   border-radius: var(--dsl-g-radius-sm) var(--dsl-g-radius-sm) 0 0;
+-  margin-bottom: -1px;
+   cursor: pointer;
+   line-height: 1.5;
+   transition: color var(--dsl-g-dur-fast), background var(--dsl-g-dur-fast), border-bottom-color var(--dsl-g-dur-fast);
 diff --git a/src/client/embed.ts b/src/client/embed.ts
 index 7317b51006106193a806fbea1b90813352b26cbf..5ab144027e1d381543b53e70babc8e072cfd0faa 100644
 --- a/src/client/embed.ts

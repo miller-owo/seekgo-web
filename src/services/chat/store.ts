@@ -1,3 +1,4 @@
+import type { BlockInteractionState } from '@changfenhuang/dsh-genui/embed'
 import { create } from 'zustand'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
@@ -14,6 +15,7 @@ import {
 } from '../attachments.js'
 import { enabledCustomTools, getCustomTool } from '../customTools.js'
 import { buildChatSystemPrompt } from '../genui.js'
+import { clearGenuiStates, saveGenuiState } from '../genuiState.js'
 import { generateImages, IMAGE_TOOL, IMAGE_TOOL_NAME, imageToolAvailable } from '../imageGen.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -295,6 +297,22 @@ const deletionTasks = new Set<Promise<boolean>>()
 const streamFlushes = new Map<string, () => void>()
 let accessSequence = 0
 let historyEpoch = 0
+let genuiHistoryRevision = 0
+
+export const getGenuiHistoryRevision = () => genuiHistoryRevision
+
+export const saveChatGenuiState = (
+  sessionId: string,
+  revision: number,
+  key: string,
+  state: BlockInteractionState
+) => {
+  // 已删除/替换的会话不能被旧组件的 effect 写回。
+  if (revision === genuiHistoryRevision && getSession(sessionId)) {
+    saveGenuiState(key, state)
+  }
+}
+
 let initTask: Promise<void> | undefined
 const sessionLoads = new Map<string, { promise: Promise<void> }>()
 
@@ -600,6 +618,8 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     unsavedSessions.clear()
     pendingFiles.clear()
     clearAllDrafts()
+    genuiHistoryRevision += 1
+    clearGenuiStates()
     set({
       ready: true,
       initError: false,
@@ -716,6 +736,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
     clearDraft(id)
+    clearGenuiStates(id)
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       sessionCache: Object.fromEntries(
@@ -1379,10 +1400,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           }
           continue
         }
-        if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
-          // 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop
-          reply = settleReply(reply, 'done', Date.now())
-        } else if (error instanceof ApiError) {
+        if (error instanceof ApiError) {
           reply = settleReply(reply, 'error', Date.now(), {
             kind: error.kind,
             message: error.message,
