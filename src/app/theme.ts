@@ -81,7 +81,10 @@ const syncTheme = () => {
 
 /** 首屏渲染前同步应用一次，之后随主题设置与系统深浅色变化更新 */
 export const setupTheme = () => {
-  syncTheme()
+  // 启动时的主题不是用户操作：直接写样式，避开 View Transition 用空白快照盖住首屏
+  const theme = resolveTheme(useSettings.getState().themePreference, getOsTheme())
+  appliedTheme = theme
+  commitTheme(theme)
   if (document.readyState !== 'complete') {
     window.addEventListener('load', syncPageBackground, { once: true })
   }

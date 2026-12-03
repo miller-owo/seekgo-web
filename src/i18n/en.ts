@@ -102,6 +102,9 @@ export const en = {
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
   appName: 'SeekGo',
+  appRenderFailed: 'Something went wrong',
+  appRenderFailedHint: 'Your chats are still saved in this browser. Reloading usually fixes it.',
+  reloadPage: 'Reload',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',

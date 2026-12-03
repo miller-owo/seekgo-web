@@ -46,7 +46,14 @@ if (!existsSync(rspackCli)) {
   process.exit(1)
 }
 
-const env = { ...process.env, DSGO_PORT: String(options.port), DSGO_OPEN: options.open ? '1' : '0' }
+// 这是开发服务器：显式指定 development，避免从带着 NODE_ENV=production 的终端启动时
+// 按生产模式编译（HMR 会失效，页面表现和刷新后的结果对不上）
+const env = {
+  ...process.env,
+  NODE_ENV: 'development',
+  DSGO_PORT: String(options.port),
+  DSGO_OPEN: options.open ? '1' : '0',
+}
 if (options.host) {
   env.DSGO_HOST = options.host
 }

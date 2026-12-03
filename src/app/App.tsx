@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
+import { markAppReady } from './boot.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
   bindChatPersistence,
@@ -54,6 +55,8 @@ export const App = () => {
   const activeId = useChatStore((state) => state.activeId)
 
   usePreventPageScroll(isMobile)
+  // 首帧已经画出来了，撤掉 index.html 的启动占位和超时兜底
+  useLayoutEffect(markAppReady, [])
 
   useEffect(() => {
     document.documentElement.lang = locale

@@ -6,6 +6,12 @@ import { defineConfig } from '@rspack/cli'
 import { rspack, type Compiler, type Configuration } from '@rspack/core'
 
 const dev = process.env.NODE_ENV !== 'production'
+/**
+ * 当前命令是不是 `rspack serve`。
+ * 不能只看 NODE_ENV：有些终端会带着 `NODE_ENV=production` 启动开发服务器，
+ * 那时产物按生产模式编译，但服务方式仍是开发服务器（这次要防的白屏正好出在这个组合下）。
+ */
+const serving = process.argv.includes('serve')
 const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
 const root = path.dirname(fileURLToPath(import.meta.url))
 /** 开发服务器端口/监听地址，由 `dsgo` 启动器通过环境变量覆盖 */
@@ -141,10 +147,16 @@ const createAppConfig = ({
     path: path.resolve(root, 'dist'),
     // 运行时按当前脚本地址推导资源路径，file:// 下异步 chunk、字体都按相对位置加载
     publicPath: 'auto',
-    filename: 'static/js/[name].[contenthash:8].js',
-    chunkFilename: 'static/js/async/[name].[contenthash:8].js',
-    cssFilename: 'static/css/[name].[contenthash:8].css',
-    cssChunkFilename: 'static/css/async/[name].[contenthash:8].css',
+    // 开发服务器用固定文件名：重建后页面手里那份 index.html 仍能加载到资源。
+    // 带内容哈希时，自动打开的页面只要在加载途中撞上一次重建，脚本就会 404，白屏到手动刷新。
+    filename: serving ? 'static/js/[name].js' : 'static/js/[name].[contenthash:8].js',
+    chunkFilename: serving
+      ? 'static/js/async/[name].js'
+      : 'static/js/async/[name].[contenthash:8].js',
+    cssFilename: serving ? 'static/css/[name].css' : 'static/css/[name].[contenthash:8].css',
+    cssChunkFilename: serving
+      ? 'static/css/async/[name].css'
+      : 'static/css/async/[name].[contenthash:8].css',
     assetModuleFilename: 'static/media/[name].[contenthash:8][ext]',
     clean: true,
   },
@@ -205,7 +217,17 @@ const createAppConfig = ({
     }),
   ],
   performance: { hints: false },
-  devServer: devServer === false ? false : { port, host, open: openBrowser, ...devServer },
+  devServer:
+    devServer === false
+      ? false
+      : {
+          port,
+          host,
+          open: openBrowser,
+          // 开发资源固定文件名，不能沿用浏览器缓存，否则刷新后可能还是旧代码
+          headers: { 'Cache-Control': 'no-store' },
+          ...devServer,
+        },
 })
 
 /** 构建站点与独立 HTML 的渲染器，支持自定义 API 地址和开发服务器选项。 */

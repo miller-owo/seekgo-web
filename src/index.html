@@ -10,8 +10,160 @@
       content="SeekGo 是一个非官方的 DeepSeek mod 网页客户端：流式回答、深度思考、智能搜索与语音输入，数据默认留在本机。"
     />
     <title>SeekGo</title>
+    <script>
+      // 首帧前确定深浅色：样式表和脚本到达前先给画布、浏览器栏正确颜色，启动时不再白屏一闪。
+      // 规则与 src/app/theme.ts 一致；内联是因为它必须比任何样式表更早执行。
+      ;(() => {
+        try {
+          const read = (key) => localStorage.getItem(key)
+          const saved = read('seekgo:theme-preference') ?? read('chat-demo:theme-preference')
+          const dark =
+            saved === 'dark' ||
+            (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+          const root = document.documentElement
+          root.dataset.bootTheme = dark ? 'dark' : 'light'
+          root.style.colorScheme = dark ? 'dark' : 'light'
+          root.style.backgroundColor = dark ? '#151517' : '#ffffff'
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute('content', dark ? '#151517' : '#ffffff')
+        } catch {
+          // 存储不可用时按浅色启动，应用启动后仍会读取系统设置
+        }
+      })()
+    </script>
+    <style>
+      /* 应用挂载前的启动占位：内联样式，不等样式表；渲染出内容后由应用移除 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      #boot .boot-spinner {
+        width: 22px;
+        height: 22px;
+        border: 2px solid rgba(0, 0, 0, 0.12);
+        border-top-color: rgba(0, 0, 0, 0.45);
+        border-radius: 50%;
+        opacity: 0;
+        animation:
+          boot-spin 0.8s linear infinite,
+          boot-appear 0.2s ease-out 0.12s forwards;
+      }
+      /* 秒开的页面看不到转圈，只有真的在等加载时才淡入 */
+      html[data-boot-theme='dark'] #boot .boot-spinner {
+        border-color: rgba(255, 255, 255, 0.16);
+        border-top-color: rgba(255, 255, 255, 0.6);
+      }
+      #boot .boot-fallback {
+        display: none;
+        max-width: 320px;
+        color: rgba(0, 0, 0, 0.62);
+        font: 14px/1.7 var(--dsw-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif);
+        text-align: center;
+      }
+      #boot .boot-fallback p {
+        margin: 0 0 14px;
+      }
+      #boot .boot-fallback button {
+        height: 34px;
+        padding: 0 18px;
+        border: 1px solid rgba(0, 0, 0, 0.16);
+        border-radius: 17px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      html[data-boot-theme='dark'] #boot .boot-fallback {
+        color: rgba(255, 255, 255, 0.66);
+      }
+      html[data-boot-theme='dark'] #boot .boot-fallback button {
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+      #boot[data-state='error'] .boot-spinner {
+        display: none;
+      }
+      #boot[data-state='error'] .boot-fallback {
+        display: block;
+      }
+      /* 保险：应用已经渲染出内容就不再挡住界面，即使移除占位的脚本没跑到 */
+      #root:not(:empty) ~ #boot {
+        display: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot .boot-spinner {
+          animation-duration: 2.4s, 0.2s;
+        }
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @keyframes boot-appear {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot">
+      <span class="boot-spinner"></span>
+      <div class="boot-fallback" role="alert">
+        <p id="boot-message"></p>
+        <button id="boot-retry" type="button"></button>
+      </div>
+    </div>
+    <script>
+      // 启动兜底：脚本加载失败或长时间没有渲染出界面时给出重试入口，而不是停在白屏上。
+      ;(() => {
+        const boot = document.getElementById('boot')
+        const message = document.getElementById('boot-message')
+        const retry = document.getElementById('boot-retry')
+        if (!boot || !message || !retry) {
+          return
+        }
+        let locale = ''
+        try {
+          locale =
+            localStorage.getItem('seekgo:locale') ?? localStorage.getItem('chat-demo:locale') ?? ''
+        } catch {
+          locale = ''
+        }
+        // 这里用不到应用的 i18n：它正是可能没加载起来的那个包
+        const zh = (locale || navigator.language || 'zh-CN').toLowerCase().startsWith('zh')
+        message.textContent = zh ? '页面没能加载出来' : 'The page could not be loaded'
+        retry.textContent = zh ? '重新加载' : 'Reload'
+        retry.addEventListener('click', () => window.location.reload())
+
+        let timer = 0
+        const markReady = () => {
+          clearTimeout(timer)
+          boot.remove()
+          document.documentElement.removeAttribute('data-boot-theme')
+        }
+        // 应用首帧渲染后广播就绪；渲染失败时由应用自己的错误边界显示兜底页
+        window.addEventListener('seekgo:ready', markReady, { once: true })
+        const fail = () => {
+          boot.dataset.state = 'error'
+        }
+        timer = setTimeout(fail, 15000)
+        // 只处理脚本加载/执行失败；运行时报错交给 React 错误边界和界面提示
+        window.addEventListener(
+          'error',
+          (event) => {
+            if (event.target instanceof HTMLScriptElement) {
+              fail()
+            }
+          },
+          true
+        )
+      })()
+    </script>
   </body>
 </html>

@@ -1,0 +1,27 @@
+.fallback {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ds-font-size-m);
+  font-weight: 600;
+}
+
+.hint {
+  max-width: 320px;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--ds-font-size-m);
+  line-height: 1.7;
+}
