@@ -21,27 +21,34 @@ export function isSameGenuiFenceDuringContinuation(previous: string, current: st
   )
 }
 
-const GENUI_PROMPT = [
-  'The user enabled SeekGo’s enhanced interface. Use ordinary Markdown for ordinary prose. When interactive UI helps (comparisons, numeric trends, quizzes, or forms), use a fenced dsh-ui block containing valid JSON, interleaved with short Markdown as needed.',
-  'Use an object with optional title and an items array. Use the user’s language for visible labels. For example:',
-  '```dsh-ui',
-  '{"title":"Monthly orders","items":[{"type":"stat","label":"Total","value":"130"},{"type":"chart","kind":"bars","data":[{"label":"Jan","value":50},{"label":"Feb","value":80}]}]}',
-  '```',
-  'Components include row/card (items), grid (cols, items), text, stat (label, value, delta), progress (label, value), table (columns: string[], rows: arrays of cells; headers sort locally), chart (kind: bars/line/donut, data: [{label,value}]), echart (preset, data), mermaid (code), quiz (question, options: [{label,correct,feedback}]), and forms (input/select with id, submit with groups listing field IDs).',
-  'Use action only when a model follow-up is useful (e.g. a button with label and action). If the user sends [genui-action] followed by JSON with action and payload, respond to that interaction in context. Do not ask for passwords, API keys or other secrets. Use inline blocks; SeekGo does not support the DSH panel or render_ui tool.',
+const GENUI_SEEKGO_RULES = [
+  'The GenUI skill above is provided in full. These SeekGo rules take precedence over its instructions for the DSH host.',
+  'Emit UI directly in reply-body `dsh-ui` fences with valid JSON and check the component fields yourself. SeekGo does not provide the DSH `skill`, `validate_dsh_ui`, or `render_ui` tools, session panels, or local-file routes. Do not call those tools, set `panel` or `append`, or use DSH local-file links or media paths. For SVG previews, use the `svg` component inside a `dsh-ui` fence.',
+  'Use actions only when the model needs to follow up. SeekGo adds them to the input box for the user to review and send. If the user sends `[genui-action]` followed by JSON with `action` and `payload`, respond in context.',
+  'For a requested colored card, set `card.tone` and leave `flat` unset. In SeekGo, `card.accent` colors only the title and border.',
 ].join('\n')
 
+const GENUI_AUTO =
+  'In Auto mode, use ordinary Markdown for ordinary prose. Use `dsh-ui` when it makes the answer clearer or the user requests it. Respect requests for plain text.'
+
 const GENUI_REQUIRED =
-  'Every reply must put all user-visible text inside valid DSH GenUI (`dsh-ui`) blocks, using `text` components with a `content` field for ordinary prose; this overrides the earlier guidance to use Markdown outside these blocks.'
+  'In All Chats mode, every reply must put all user-visible text inside valid `dsh-ui` fences. Use `text` components with `content` for ordinary prose.'
 
 export function buildChatSystemPrompt(
   base: string,
   mode: EnhancedUiMode | false,
   compression?: string
 ) {
-  return [base, mode ? GENUI_PROMPT : '', mode === 'all' ? GENUI_REQUIRED : '', compression]
-    .filter(Boolean)
-    .join('\n\n')
+  const parts = mode
+    ? [
+        base,
+        __GENUI_SKILL__,
+        GENUI_SEEKGO_RULES,
+        mode === 'all' ? GENUI_REQUIRED : GENUI_AUTO,
+        compression,
+      ]
+    : [base, compression]
+  return parts.filter(Boolean).join('\n\n')
 }
 
 /** 在上游修复流式 JSON 前限制正文长度与嵌套深度。 */

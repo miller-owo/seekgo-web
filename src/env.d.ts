@@ -22,6 +22,9 @@ declare const __API_ORIGIN__: string
 /** 本地 GenUI 引擎的版本目录。 */
 declare const __GENUI_ASSET_DIR__: string
 
+/** 构建时注入 dsh-genui 包内的 Skill 全文。 */
+declare const __GENUI_SKILL__: string
+
 /** Prism 语言包通过副作用注册到全局 Prism */
 declare module 'prismjs/components/*' {}
 

@@ -189,6 +189,9 @@ const createAppConfig = ({
     new rspack.DefinePlugin({
       __API_ORIGIN__: JSON.stringify(apiOrigin),
       __GENUI_ASSET_DIR__: JSON.stringify(genuiAssetDir),
+      __GENUI_SKILL__: JSON.stringify(
+        readFileSync(require.resolve('@changfenhuang/dsh-genui/skill'), 'utf8')
+      ),
     }),
     new rspack.CopyRspackPlugin({
       patterns: [

@@ -152,7 +152,8 @@ The model can override the provider, model, size, aspect ratio, resolution, and 
 Turn on **Settings → General → Enhanced interface** (off by default). Try asking, “Show sample monthly sales in an interactive chart and sortable table.” SeekGo renders `dsh-ui` blocks in assistant replies as charts, tables, forms, and other interactive components using the [dsh-genui format](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md).
 
 - Sorting, filtering, and quizzes run locally. Actions that ask AI to follow up go in the message box for you to review and send.
-- The switch only affects replies created afterward. Existing replies, even in the same chat, keep their original display mode.
+- Existing replies keep their original display mode when you change the setting.
+- Both Auto and All Chats include the [complete GenUI skill](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md) for the bundled renderer version in enhanced requests, increasing input usage.
 - Some form and quiz state is stored in your browser. The browser loads embedded external media directly.
 - Completed blocks can be exported as standalone HTML or `.genui.json`.
 - SeekGo embeds the [v0.17.0](https://github.com/omdsh-dev/dsh-genui/releases/tag/v0.17.0) renderer. DSH's session dock, template gallery, and host tools are not included.

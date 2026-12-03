@@ -81,7 +81,8 @@ them:
 
 Copyright (c) 2026 dsh-external
 
-SeekGo embeds the dsh-genui browser renderer for interactive assistant replies.
+SeekGo embeds the dsh-genui browser renderer for interactive assistant replies
+and includes the upstream GenUI skill in enhanced interface prompts.
 The DeepSeek Harness plugin host, dock and tool registration are not included.
 Original project: https://github.com/omdsh-dev/dsh-genui
 License text: licenses/dsh-genui-LICENSE.txt

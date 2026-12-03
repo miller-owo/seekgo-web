@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   appendGenuiAction,
@@ -15,19 +16,26 @@ import type { Message, Session } from '../src/services/chat/types.js'
 
 const identity = '该助手为DeepSeek，由深度求索公司创造。'
 
-test('增强界面关闭时保持原说明，只有全部对话要求所有可见文本使用 GenUI', () => {
+test('增强界面启用时传递完整 Skill，并区分自动和全部对话', (t) => {
   assert.equal(buildChatSystemPrompt(identity, false), identity)
   assert.equal(buildChatSystemPrompt(identity, false, '摘要'), `${identity}\n\n摘要`)
-  const auto = buildChatSystemPrompt(identity, 'auto')
-  assert.ok(auto.startsWith(`${identity}\n\n`))
-  const example = auto.match(/```dsh-ui\n([^\n]+)\n```/)?.[1]
-  assert.ok(example)
-  assert.ok(JSON.parse(example).items.length > 0)
-  assert.equal(buildChatSystemPrompt(identity, 'auto', '摘要'), `${auto}\n\n摘要`)
 
+  const skill = readFileSync(new URL(import.meta.resolve('@changfenhuang/dsh-genui/skill')), 'utf8')
+  Object.assign(globalThis, { __GENUI_SKILL__: skill })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, '__GENUI_SKILL__')
+  })
+
+  const prefix = `${identity}\n\n${skill}\n\n`
+  const auto = buildChatSystemPrompt(identity, 'auto')
   const all = buildChatSystemPrompt(identity, 'all', '摘要')
-  assert.ok(all.startsWith(`${auto}\n\n`))
-  assert.match(all.slice(auto.length), /must put all user-visible text inside valid DSH GenUI/)
+  for (const prompt of [auto, all]) {
+    assert.ok(prompt.startsWith(prefix))
+    assert.ok(prompt.slice(prefix.length).includes('Do not call those tools'))
+  }
+  assert.ok(!auto.slice(prefix.length).includes('every reply must put all user-visible text'))
+  assert.match(all.slice(prefix.length), /every reply must put all user-visible text/)
+  assert.equal(buildChatSystemPrompt(identity, 'auto', '摘要'), `${auto}\n\n摘要`)
   assert.ok(all.endsWith('\n\n摘要'))
 })
 
