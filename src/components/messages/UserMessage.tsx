@@ -2,10 +2,11 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
-import { IconEditOutline16 } from '../base/icons.js'
+import { IconChartOutline16, IconEditOutline16 } from '../base/icons.js'
 import { getFileViewType, isImage } from '../../services/attachments.js'
 import { createPhotoGroup } from '../photoView/photoGroup.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
+import { describeGenuiAction, parseGenuiActionMessage } from '../../services/genui.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
@@ -56,6 +57,7 @@ export const UserMessage = memo(function UserMessage({
       ),
     [message.files]
   )
+  const actionSegments = useMemo(() => parseGenuiActionMessage(message.content), [message.content])
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current
@@ -126,7 +128,27 @@ export const UserMessage = memo(function UserMessage({
         </div>
       ) : (
         <>
-          {message.content ? <div className={styles.bubble}>{message.content}</div> : null}
+          {message.content ? (
+            actionSegments ? (
+              <div className={styles.segments}>
+                {actionSegments.map((segment, index) =>
+                  segment.type === 'text' ? (
+                    <div key={`text-${index}`} className={styles.bubble}>
+                      {segment.text}
+                    </div>
+                  ) : (
+                    <GenuiActionBubble
+                      key={`action-${index}`}
+                      action={segment.action}
+                      payload={segment.payload}
+                    />
+                  )
+                )}
+              </div>
+            ) : (
+              <div className={styles.bubble}>{message.content}</div>
+            )
+          ) : null}
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
               {message.content ? <CopyButton text={message.content} /> : null}
@@ -148,3 +170,35 @@ export const UserMessage = memo(function UserMessage({
     </div>
   )
 })
+
+const GenuiActionBubble = ({
+  action,
+  payload,
+}: {
+  action: string
+  payload: Record<string, unknown>
+}) => {
+  const t = useTranslate()
+  const { title, details } = describeGenuiAction(action, payload)
+  return (
+    <div className={styles.actionCard}>
+      <div className={styles.actionHeader}>
+        <span className={styles.actionIcon}>
+          <IconChartOutline16 />
+        </span>
+        <span>{t('genuiActionLabel')}</span>
+      </div>
+      <div className={styles.actionTitle}>{title}</div>
+      {details.length > 0 ? (
+        <dl className={styles.actionDetails}>
+          {details.map((detail, index) => (
+            <div key={`${detail.label}-${index}`} className={styles.actionRow}>
+              <dt>{detail.label}</dt>
+              <dd>{detail.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+  )
+}

@@ -771,13 +771,19 @@ export const stopReply = (sessionId: string) => getStreamController(sessionId)?.
 
 /**
  * 提交指定会话的最新草稿；null 表示新建会话。
+ * 传入 content 时直接发送该内容（GenUI 动作），不清空或占用输入框里的草稿。
  * 同步接收成功才清空草稿，附件原件由会话接管；保存失败仍通过保存入口重试。
  */
-export const sendMessage = (targetSessionId: string | null) => {
+export const sendMessage = (targetSessionId: string | null, content?: string) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const prepared = prepareDraftMessage(getDraft(targetSessionId), useUploads.getState().tasks)
+  const prepared =
+    content === undefined
+      ? prepareDraftMessage(getDraft(targetSessionId), useUploads.getState().tasks)
+      : content.trim()
+        ? { text: content.trim(), files: [] }
+        : null
   if (!prepared) {
     return false
   }
@@ -840,7 +846,9 @@ export const sendMessage = (targetSessionId: string | null) => {
     ])
   }
   persist(sessionId)
-  clearSentDraft(targetSessionId)
+  if (content === undefined) {
+    clearSentDraft(targetSessionId)
+  }
   void streamReply(sessionId, reply, { history, question })
   return true
 }

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  appendGenuiAction,
   buildChatSystemPrompt,
+  describeGenuiAction,
+  formatGenuiAction,
   isBoundedGenuiSource,
   isGenuiFenceLanguage,
   isSameGenuiFenceDuringContinuation,
+  parseGenuiActionMessage,
 } from '../src/services/genui.js'
 import { clearGenuiStates, loadGenuiState, saveGenuiState } from '../src/services/genuiState.js'
 import { toMdAst } from '../src/services/markdown/parse.js'
@@ -32,6 +34,8 @@ test('增强界面启用时传递完整 Skill，并区分自动和全部对话',
   for (const prompt of [auto, all]) {
     assert.ok(prompt.startsWith(prefix))
     assert.ok(prompt.slice(prefix.length).includes('Do not call those tools'))
+    assert.match(prompt.slice(prefix.length), /sends the interaction immediately/)
+    assert.match(prompt.slice(prefix.length), /reply with an updated `dsh-ui` fence/)
   }
   assert.ok(!auto.slice(prefix.length).includes('every reply must put all user-visible text'))
   assert.match(all.slice(prefix.length), /every reply must put all user-visible text/)
@@ -132,12 +136,72 @@ test('单条删除只清理该会话的表单数据，全部删除移除旧版�
   assert.equal(loadGenuiState(otherKey), undefined)
 })
 
-test('GenUI 动作在同一条草稿中保留原文，并将字段值封装为 JSON', () => {
+test('GenUI 动作直接发送，并兼容旧版拼接在草稿文字后的记录', () => {
   const payload = { fields: { notes: '第一行\n第二行' } }
-  const draft = appendGenuiAction('已有文字', 'send_notes', payload)
-  const prefix = '已有文字\n\n[genui-action] '
-  assert.ok(draft.startsWith(prefix))
-  assert.deepEqual(JSON.parse(draft.slice(prefix.length)), { action: 'send_notes', payload })
+  const event = formatGenuiAction('send_notes', payload)
+  assert.match(event, /^\[genui-action\] /)
+  assert.deepEqual(JSON.parse(event.slice('[genui-action] '.length)), {
+    action: 'send_notes',
+    payload,
+  })
+  assert.deepEqual(parseGenuiActionMessage(event), [
+    { type: 'action', action: 'send_notes', payload },
+  ])
+  assert.deepEqual(parseGenuiActionMessage(`已有文字\n\n${event}\n\n`), [
+    { type: 'text', text: '已有文字' },
+    { type: 'action', action: 'send_notes', payload },
+  ])
+
+  const second = formatGenuiAction('refresh', { type: 'button', label: '刷新' })
+  assert.deepEqual(parseGenuiActionMessage(`${event}\n\n${second}`), [
+    { type: 'action', action: 'send_notes', payload },
+    { type: 'action', action: 'refresh', payload: { type: 'button', label: '刷新' } },
+  ])
+})
+
+test('GenUI 动作只解析完整的协议消息，畸形内容和普通文字保持原样', () => {
+  const payload = { type: 'button', label: '含 [genui-action] 的文字' }
+  assert.deepEqual(parseGenuiActionMessage(formatGenuiAction('open', payload)), [
+    { type: 'action', action: 'open', payload },
+  ])
+  for (const content of [
+    '普通文字',
+    '[genui-action] 不是 JSON',
+    '[genui-action] {"action":"open"}',
+    '[genui-action] {"action":"open","payload":',
+    '[genui-action-other] {"action":"open","payload":{}}',
+  ]) {
+    assert.equal(parseGenuiActionMessage(content), null, content)
+  }
+})
+
+test('GenUI 动作展示用户可读的标题和字段，不显示协议元数据', () => {
+  assert.deepEqual(describeGenuiAction('refresh', { type: 'button', label: '刷新' }), {
+    title: '刷新',
+    details: [],
+  })
+  assert.deepEqual(
+    describeGenuiAction('send_notes', {
+      type: 'submit',
+      actionName: '周报',
+      fields: { notes: '第一行\n第二行' },
+      submit: true,
+    }),
+    {
+      title: 'send_notes',
+      details: [
+        { label: 'actionName', value: '周报' },
+        { label: 'notes', value: '第一行\n第二行' },
+      ],
+    }
+  )
+  assert.deepEqual(
+    describeGenuiAction('choose', { type: 'radio', value: ['A', 'B'], id: 'plan' }),
+    {
+      title: 'A, B',
+      details: [{ label: 'id', value: 'plan' }],
+    }
+  )
 })
 
 test('归档往返保留开启、关闭及旧回复无快照三种情况', async () => {

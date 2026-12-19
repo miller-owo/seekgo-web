@@ -15,10 +15,10 @@ import {
   IconThinkOutline16,
   IconToolsOutline16,
 } from '../base/icons.js'
-import { getDraft, setDraftText } from '../../services/chat/drafts.js'
-import { useChatStore } from '../../services/chat/store.js'
+import { sendMessage, useChatStore } from '../../services/chat/store.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
-import { appendGenuiAction } from '../../services/genui.js'
+import { formatGenuiAction } from '../../services/genui.js'
+import { stopReadAloud } from '../../services/speech/readAloud.js'
 import {
   getAreaTitle,
   isDeepSearchKind,
@@ -38,6 +38,7 @@ import { showToast } from '../base/toastState.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
+import { ensureApiKey } from '../settings/settingsDialogState.js'
 import styles from './ReplyArea.module.css'
 import './thinking.markdown.css'
 
@@ -72,12 +73,20 @@ export const ReplyArea = memo(function ReplyArea({
   const [open, setOpen] = useState(true)
   const onAction = useCallback(
     (action: string, payload: Record<string, unknown>) => {
-      const { activeId, importingHistory } = useChatStore.getState()
+      const { activeId, importingHistory, streaming } = useChatStore.getState()
       if (activeId !== sessionId || importingHistory) {
         return
       }
-      setDraftText(sessionId, appendGenuiAction(getDraft(sessionId).text, action, payload))
-      showToast({ key: 'genuiActionDrafted' })
+      if (Object.hasOwn(streaming, sessionId)) {
+        showToast({ key: 'genuiActionBusy' })
+        return
+      }
+      if (!ensureApiKey()) {
+        return
+      }
+      if (sendMessage(sessionId, formatGenuiAction(action, payload))) {
+        stopReadAloud()
+      }
     },
     [sessionId]
   )
