@@ -88,8 +88,14 @@ export type GenuiActionSegment =
   | { type: 'text'; text: string }
   | ({ type: 'action' } & GenuiActionEvent)
 
-export type GenuiActionDetail = { label: string; value: string }
-export type GenuiActionDescription = { title: string; details: GenuiActionDetail[] }
+export type GenuiActionState = 'checked' | 'unchecked' | 'enabled' | 'disabled'
+export type GenuiActionDetail = { label: string; value: string | boolean }
+export type GenuiActionDescription = {
+  title: string | null
+  state: GenuiActionState | null
+  submitted: boolean
+  details: GenuiActionDetail[]
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -216,26 +222,56 @@ const isSummaryValue = (value: unknown): boolean =>
 const formatSummaryValue = (value: unknown) =>
   Array.isArray(value) ? value.map(String).join(', ') : String(value)
 
-const formatActionValue = (value: unknown): string => {
+const formatActionValue = (value: unknown): string | boolean => {
   if (typeof value === 'string') {
-    return value
+    return value || '—'
   }
-  if (typeof value === 'number' || typeof value === 'boolean') {
+  if (typeof value === 'number') {
     return String(value)
+  }
+  if (typeof value === 'boolean') {
+    return value
   }
   if (value === null || value === undefined) {
     return '—'
   }
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return '—'
+    }
+    if (value.every(isScalar)) {
+      return value.map(String).join(', ')
+    }
+  }
   return JSON.stringify(value, null, 2)
 }
 
-/** 把动作协议整理成用户可读的标题和字段，模型返回的 type 等元数据不展示。 */
-export function describeGenuiAction(
-  action: string,
-  payload: Record<string, unknown>
-): GenuiActionDescription {
+const TECHNICAL_KEYS = new Set([
+  'type',
+  'submit',
+  'id',
+  'groups',
+  'total',
+  'answered',
+  'correct',
+  'checked',
+])
+
+/** 把动作协议整理成用户可读的状态、标题和字段，模型返回的 type 等元数据不展示。 */
+export function describeGenuiAction(payload: Record<string, unknown>): GenuiActionDescription {
   const summaryKey = SUMMARY_KEYS.find((key) => isSummaryValue(payload[key]))
-  const title = summaryKey ? formatSummaryValue(payload[summaryKey]).trim() : action
+  const title = summaryKey ? formatSummaryValue(payload[summaryKey]).trim() : null
+  let state: GenuiActionState | null = null
+  if (title === null && typeof payload.checked === 'boolean') {
+    state =
+      payload.type === 'switch'
+        ? payload.checked
+          ? 'enabled'
+          : 'disabled'
+        : payload.checked
+          ? 'checked'
+          : 'unchecked'
+  }
   const details: GenuiActionDetail[] = []
   const add = (label: string, value: unknown) => {
     if (!label.trim() || value === undefined) {
@@ -244,7 +280,7 @@ export function describeGenuiAction(
     details.push({ label, value: formatActionValue(value) })
   }
   for (const [key, value] of Object.entries(payload)) {
-    if (key === 'type' || key === 'submit' || key === summaryKey) {
+    if (key === summaryKey || TECHNICAL_KEYS.has(key)) {
       continue
     }
     if ((key === 'fields' || key === 'answers') && isRecord(value)) {
@@ -255,5 +291,5 @@ export function describeGenuiAction(
     }
     add(key, value)
   }
-  return { title, details }
+  return { title, state, submitted: payload.type === 'submit', details }
 }

@@ -74,10 +74,11 @@
 .actionHeader {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--dsw-alias-label-tertiary);
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
+  font-weight: 500;
 }
 
 .actionIcon {

@@ -175,33 +175,65 @@ test('GenUI 动作只解析完整的协议消息，畸形内容和普通文字�
   }
 })
 
-test('GenUI 动作展示用户可读的标题和字段，不显示协议元数据', () => {
-  assert.deepEqual(describeGenuiAction('refresh', { type: 'button', label: '刷新' }), {
+test('GenUI 动作卡片用可读状态展示选择、开关和提交内容', () => {
+  assert.deepEqual(describeGenuiAction({ type: 'button', label: '刷新' }), {
     title: '刷新',
+    state: null,
+    submitted: false,
+    details: [],
+  })
+  assert.deepEqual(describeGenuiAction({ type: 'radio', value: 'A', id: 'plan' }), {
+    title: 'A',
+    state: null,
+    submitted: false,
+    details: [],
+  })
+  assert.deepEqual(describeGenuiAction({ type: 'checkbox', checked: false }), {
+    title: null,
+    state: 'unchecked',
+    submitted: false,
+    details: [],
+  })
+  assert.deepEqual(describeGenuiAction({ type: 'switch', checked: true }), {
+    title: null,
+    state: 'enabled',
+    submitted: false,
     details: [],
   })
   assert.deepEqual(
-    describeGenuiAction('send_notes', {
+    describeGenuiAction({
       type: 'submit',
-      actionName: '周报',
       fields: { notes: '第一行\n第二行' },
+      answers: { q1: ['A', 'B'] },
+      total: 2,
+      answered: 1,
       submit: true,
     }),
     {
-      title: 'send_notes',
+      title: null,
+      state: null,
+      submitted: true,
       details: [
-        { label: 'actionName', value: '周报' },
         { label: 'notes', value: '第一行\n第二行' },
+        { label: 'q1', value: 'A, B' },
       ],
     }
   )
   assert.deepEqual(
-    describeGenuiAction('choose', { type: 'radio', value: ['A', 'B'], id: 'plan' }),
+    describeGenuiAction({ type: 'quiz', question: '哪项正确？', answer: 'B', correct: true }),
     {
-      title: 'A, B',
-      details: [{ label: 'id', value: 'plan' }],
+      title: 'B',
+      state: null,
+      submitted: false,
+      details: [{ label: 'question', value: '哪项正确？' }],
     }
   )
+  assert.deepEqual(describeGenuiAction({ type: 'custom', flag: false }), {
+    title: null,
+    state: null,
+    submitted: false,
+    details: [{ label: 'flag', value: false }],
+  })
 })
 
 test('归档往返保留开启、关闭及旧回复无快照三种情况', async () => {

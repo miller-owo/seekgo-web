@@ -2,7 +2,7 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
-import { IconChartOutline16, IconEditOutline16 } from '../base/icons.js'
+import { IconCheckedOutline14, IconEditOutline16 } from '../base/icons.js'
 import { getFileViewType, isImage } from '../../services/attachments.js'
 import { createPhotoGroup } from '../photoView/photoGroup.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
@@ -137,11 +137,7 @@ export const UserMessage = memo(function UserMessage({
                       {segment.text}
                     </div>
                   ) : (
-                    <GenuiActionBubble
-                      key={`action-${index}`}
-                      action={segment.action}
-                      payload={segment.payload}
-                    />
+                    <GenuiActionBubble key={`action-${index}`} payload={segment.payload} />
                   )
                 )}
               </div>
@@ -171,30 +167,45 @@ export const UserMessage = memo(function UserMessage({
   )
 })
 
-const GenuiActionBubble = ({
-  action,
-  payload,
-}: {
-  action: string
-  payload: Record<string, unknown>
-}) => {
+const GenuiActionBubble = ({ payload }: { payload: Record<string, unknown> }) => {
   const t = useTranslate()
-  const { title, details } = describeGenuiAction(action, payload)
+  const { title, state, submitted, details } = describeGenuiAction(payload)
+  const stateLabel =
+    state === 'checked'
+      ? t('genuiActionChecked')
+      : state === 'unchecked'
+        ? t('genuiActionUnchecked')
+        : state === 'enabled'
+          ? t('genuiActionEnabled')
+          : state === 'disabled'
+            ? t('genuiActionDisabled')
+            : null
+  const heading = title ?? stateLabel
   return (
     <div className={styles.actionCard}>
       <div className={styles.actionHeader}>
         <span className={styles.actionIcon}>
-          <IconChartOutline16 />
+          <IconCheckedOutline14 />
         </span>
-        <span>{t('genuiActionLabel')}</span>
+        <span>{t(submitted ? 'genuiActionSubmitted' : 'genuiActionSent')}</span>
       </div>
-      <div className={styles.actionTitle}>{title}</div>
+      {heading ? <div className={styles.actionTitle}>{heading}</div> : null}
       {details.length > 0 ? (
         <dl className={styles.actionDetails}>
           {details.map((detail, index) => (
             <div key={`${detail.label}-${index}`} className={styles.actionRow}>
-              <dt>{detail.label}</dt>
-              <dd>{detail.value}</dd>
+              <dt>
+                {detail.label === 'question'
+                  ? t('genuiActionQuestion')
+                  : detail.label === 'name'
+                    ? t('genuiActionName')
+                    : detail.label}
+              </dt>
+              <dd>
+                {typeof detail.value === 'boolean'
+                  ? t(detail.value ? 'genuiActionYes' : 'genuiActionNo')
+                  : detail.value}
+              </dd>
             </div>
           ))}
         </dl>

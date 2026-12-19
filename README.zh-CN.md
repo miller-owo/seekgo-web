@@ -151,7 +151,7 @@ export default defineConfig(createConfig({ apiOrigin: 'https://your-gateway.exam
 
 在 **设置 → 通用设置 → 增强版界面** 中打开（默认关闭）。试试问「用交互式图表和可排序表格展示一组月度销售示例」。SeekGo 会把回复中符合 [dsh-genui 格式](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md)的 `dsh-ui` 代码块显示为图表、表格、表单等交互组件。
 
-- 排序、筛选和测验等操作在浏览器里完成。需要 AI 跟进的操作会直接发送（不占用输入框草稿），在对话里显示为操作卡片，后续回复仍渲染成界面。
+- 排序、筛选和测验等操作在浏览器里完成。需要 AI 跟进的操作会直接发送（不占用输入框草稿），在对话里显示为已发送/已提交卡片，后续回复仍渲染成界面。
 - 已有回复的显示方式不会随开关改变。
 - 「自动」和「全部对话」模式都会随增强请求发送同版本的 [GenUI Skill 全文](https://github.com/omdsh-dev/dsh-genui/blob/v0.17.0/SKILL.md)，增加输入用量。
 - 表单和测验的部分交互状态保存在本机浏览器。嵌入外部资源时，资源地址会由浏览器直接访问。
